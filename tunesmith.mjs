@@ -326,20 +326,20 @@ export function schedule(song) {
           const slide = q[0] === '~', last = evs[evs.length - 1]; if (slide) q = q.slice(1);
           if (slide && !GLIDES.has(kind)) throw new TuneError(p.line, `${v} cannot slide`, 'slides work on bass808, bass, lead and the recorded instruments');
           if (slide && !last) throw new TuneError(p.line, `"~${q}" has no note before it to slide from`);
-          const soft = q.endsWith('?'), loud = q.endsWith('!'), midi = noteToMidi(q.replace(/[?!]$/, ''));
-          if (midi === null) throw new TuneError(p.line, `"${q}" is not a note`, 'write a letter, optional # or b, and an octave, with ? for soft or ! for loud: F#4?:1. Or use hold, stab, arp, root, walk');
+          const marks = /[?!.]*$/.exec(q)[0], soft = marks.includes('?'), loud = marks.includes('!'), short = marks.includes('.'), midi = noteToMidi(q.slice(0, q.length - marks.length));
+          if (midi === null) throw new TuneError(p.line, `"${q}" is not a note`, 'write a letter, optional # or b, and an octave, with ? for soft, ! for loud or . for short: F#4?:1. Or use hold, stab, arp, root, walk');
           const x = spans.length ? chordAt(b % total) : null;
           const out = !scale.includes(midi % 12) && !(x && x.ch.iv.some(i => (x.ch.root + i) % 12 === midi % 12));
-          evs.push({ b, len, midi, vel: clamp((dyn ?? .8) * (soft ? .62 : loud ? 1.25 : 1), .15, 1), out, where, from: slide ? last.midi : undefined });
+          evs.push({ b, len, midi, vel: clamp((dyn ?? .8) * (soft ? .62 : loud ? 1.25 : 1), .15, 1), out, where, short, from: slide ? last.midi : undefined });
         }
         b += len;
       }
-      for (const e of evs) e.tied = GLIDES.has(kind) || kind === 'piano' ? evs.some(x => Math.abs(x.b - (e.b + e.len)) < 1e-6) && e.len * beat < 1.5 : false;
+      for (const e of evs) e.tied = !e.short && (GLIDES.has(kind) || kind === 'piano') ? evs.some(x => Math.abs(x.b - (e.b + e.len)) < 1e-6) && e.len * beat < 1.5 : false;
       if (b > total + 1e-6) throw new TuneError(p.line, `this part is ${+b.toFixed(3)} beats, but section "${name}" is ${total}`, `cut it, or make the section ${Math.ceil(b / song.beats)} bars`);
       if (Math.abs(total / b - Math.round(total / b)) > 1e-6) warnings.push(`line ${p.line}: ${v} is ${+b.toFixed(3)} beats and does not repeat evenly in ${total}`);
       // KTH performance rules: a phrase starts about .5 dB down and ends 1 dB down (Friberg 1995), high notes are louder by 3 dB an octave (Friberg 1991)
       const H2 = song.human * 2, arch = (x, m) => 10 ** ((((x < .3 ? -.5 * (1 - x / .3) ** 2 : -(((x - .3) / .7) ** 2)) + clamp((m - song.voices[v].center) / 4, -3, 3)) * H2) / 30);
-      for (let o = 0; o < total - 1e-6; o += b) for (const e of evs) if (o + e.b < total - 1e-6) { const ph = Math.min(b, 4 * song.beats); swell = arch(((o + e.b) % ph) / ph, e.midi); add(v, o + e.b, Math.min(e.len, total - o - e.b) * (e.tied ? 1 + (.1717 - 10.9e-6 * e.len * beat * 1000) * H2 * .5 : .96), e.midi, e.vel, e.out, e.where, undefined, e.from); swell = 1; }
+      for (let o = 0; o < total - 1e-6; o += b) for (const e of evs) if (o + e.b < total - 1e-6) { const ph = Math.min(b, 4 * song.beats); swell = arch(((o + e.b) % ph) / ph, e.midi); add(v, o + e.b, Math.min(e.len, total - o - e.b) * (e.short ? .4 : e.tied ? 1 + (.1717 - 10.9e-6 * e.len * beat * 1000) * H2 * .5 : .96), e.midi, e.vel, e.out, e.where, undefined, e.from); swell = 1; }
     }
     t0 += warp(total * beat);
   }
@@ -848,7 +848,7 @@ RECORDED real players, public domain. Each is fetched once (1 to 13 MB), then ke
 PARTS   hold = sustain the chords. stab x..x = short chords. arp up|down|updown|random 4|8|12|16
         root x... = chord bass note. walk = walking bass
 NOTES   pp p mp mf f ff before a note set how hard the following notes are played
-        A4:1.5 = note:beats. -:1 rest. [A3 C4 E4]:2 together. A4! loud, A4? soft. | checks the bar
+        A4:1.5 = note:beats. -:1 rest. [A3 C4 E4]:2 together. A4! loud, A4? soft, A4. short (staccato). | checks the bar
         ~C2:1 slides in from the note before (bass808, bass, lead, recorded). In a drum line a digit
         is a roll: hat x.x.x3x6 plays 3 then 6 hits inside one step
 CHORDS  ${Object.keys(CHORDS).filter(Boolean).join(' ')}, and slash chords such as C/E

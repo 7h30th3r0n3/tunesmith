@@ -31,6 +31,7 @@ So tunesmith puts recorded instruments and moving loudness first, and keeps timi
 | `swing shuffle` | 1.7 to 1 | [Haas 2007](https://mcg.uva.nl/mcg-2023/papers/Haas-MSc-Thesis(2007).pdf) measured 1.65 in funk |
 | `swing hiphop` | 1.2 to 1 on sixteenths | Frane 2017, median of 30 sampled breaks |
 | Notes that follow each other overlap | about 34 ms at five notes a second | [Bresin](https://www.speech.kth.se/publications/pdfs/bresin_r.pdf), measured on pianists |
+| A staccato note (`C5.`) | sounds for 40% of its length | [Bresin](https://www.speech.kth.se/publications/pdfs/bresin_r.pdf), measured on pianists |
 | `ritard` | tempo falls to 43% along a cube-root curve | [Friberg and Sundberg 1999](https://continuum-hypothesis.com/music/Does_music_performance_allude_to_locomotion_A_mode.pdf) |
 
 Disputed: whether swing ratio falls in a straight line with tempo. [Honing and de Haas 2008](https://mcg.uva.nl/mcg-2023/papers/honing-haas-2008.pdf) found it settles near 2.2 to 1 at slower tempos.
@@ -56,7 +57,6 @@ Disputed: whether swing ratio falls in a straight line with tempo. [Honing and d
 
 ## Not done yet
 
-- Staccato and accents as written marks. Measured staccato sounds for 40% of the note ([Bresin](https://www.speech.kth.se/publications/pdfs/bresin_r.pdf)).
 - The soloist playing behind the beat in jazz, about 30 ms at 150 bpm (Nelias et al. 2022).
 - A lowpass that follows how hard a note is played, on top of the recorded layers.
 - Release recordings for the piano.

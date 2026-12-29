@@ -71,7 +71,7 @@ Chords are voiced for you, with small moves from one to the next.
 lead A4:1.5 C5:.5 -:2 | [A4 C5 E5]:2 G5!:1 E5?:1
 ```
 
-Write `pp`, `p`, `mp`, `mf`, `f` or `ff` before a note to set how hard the following notes are played. A note is a letter, an optional `#` or `b`, an octave, then a colon and its length in beats. Without a length it lasts one beat. `-` is a rest. Brackets play notes together. `!` is loud and `?` is soft. `|` checks that the bar is full.
+Write `pp`, `p`, `mp`, `mf`, `f` or `ff` before a note to set how hard the following notes are played. A note is a letter, an optional `#` or `b`, an octave, then a colon and its length in beats. Without a length it lasts one beat. `-` is a rest. Brackets play notes together. `!` is loud, `?` is soft, and `.` is short: a staccato note sounds for 40% of its length, as measured on pianists. They combine: `C5.!:1`. `|` checks that the bar is full.
 
 ## Voices
 

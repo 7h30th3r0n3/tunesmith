@@ -166,6 +166,7 @@ test('every recorded instrument has a file, and score moods only use sounds that
 });
 test('rolls, slides, drive, filters, rooms and feel', () => {
   const s = schedule(parse('bpm 120\nsection a 1\nhat x.3.\nbass808 C1:2 ~Eb1:2')); assert.equal(s.tracks.hat.length, 4 * 4); assert.equal(s.tracks.bass808[1].from, 24);
+  const st = schedule(parse('bpm 60\nhuman 0\nsection a 1\nlead C5.:1 D5.!:1 E5:2')).tracks.lead; assert.ok(Math.abs(st[0].dur - .4) < 1e-9 && st[1].vel > st[0].vel && st[2].dur > 1.9);
   fails('section a 1\nkeys ~C4:1', /cannot slide/); fails('section a 1\nkick x.9.', /bad rhythm/); fails('space cave', /unknown space/); fails('section a 1 lowpass=5', /lowpass/);
   const lv = t => { const [L] = render(t, { stems: true }).stems.pad; let hi = 0, all = 0; for (let i = 1; i < L.length; i++) { const d = L[i] - L[i - 1]; hi += d * d; all += L[i] * L[i]; } return hi / all; };
   assert.ok(lv('section a 2 lowpass=300\nchords C\npad hold\nkick x...') < .3 * lv('section a 2\nchords C\npad hold\nkick x...'), 'lowpass removes highs');

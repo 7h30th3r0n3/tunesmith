@@ -25,7 +25,7 @@ RECORDED real players, public domain. Each is fetched once (1 to 13 MB), then ke
 PARTS   hold = sustain the chords. stab x..x = short chords. arp up|down|updown|random 4|8|12|16
         root x... = chord bass note. walk = walking bass
 NOTES   pp p mp mf f ff before a note set how hard the following notes are played
-        A4:1.5 = note:beats. -:1 rest. [A3 C4 E4]:2 together. A4! loud, A4? soft. | checks the bar
+        A4:1.5 = note:beats. -:1 rest. [A3 C4 E4]:2 together. A4! loud, A4? soft, A4. short (staccato). | checks the bar
         ~C2:1 slides in from the note before (bass808, bass, lead, recorded). In a drum line a digit
         is a roll: hat x.x.x3x6 plays 3 then 6 hits inside one step
 CHORDS  5 6 7 9 m m6 m7 maj7 m9 maj9 add9 madd9 sus2 sus4 7sus4 dim dim7 m7b5 aug m11, and slash chords such as C/E
@@ -345,7 +345,7 @@ Chords are voiced for you, with small moves from one to the next.
 lead A4:1.5 C5:.5 -:2 | [A4 C5 E5]:2 G5!:1 E5?:1
 ```
 
-Write `pp`, `p`, `mp`, `mf`, `f` or `ff` before a note to set how hard the following notes are played. A note is a letter, an optional `#` or `b`, an octave, then a colon and its length in beats. Without a length it lasts one beat. `-` is a rest. Brackets play notes together. `!` is loud and `?` is soft. `|` checks that the bar is full.
+Write `pp`, `p`, `mp`, `mf`, `f` or `ff` before a note to set how hard the following notes are played. A note is a letter, an optional `#` or `b`, an octave, then a colon and its length in beats. Without a length it lasts one beat. `-` is a rest. Brackets play notes together. `!` is loud, `?` is soft, and `.` is short: a staccato note sounds for 40% of its length, as measured on pianists. They combine: `C5.!:1`. `|` checks that the bar is full.
 
 ## Voices
 
@@ -1086,6 +1086,7 @@ So tunesmith puts recorded instruments and moving loudness first, and keeps timi
 | `swing shuffle` | 1.7 to 1 | [Haas 2007](https://mcg.uva.nl/mcg-2023/papers/Haas-MSc-Thesis(2007).pdf) measured 1.65 in funk |
 | `swing hiphop` | 1.2 to 1 on sixteenths | Frane 2017, median of 30 sampled breaks |
 | Notes that follow each other overlap | about 34 ms at five notes a second | [Bresin](https://www.speech.kth.se/publications/pdfs/bresin_r.pdf), measured on pianists |
+| A staccato note (`C5.`) | sounds for 40% of its length | [Bresin](https://www.speech.kth.se/publications/pdfs/bresin_r.pdf), measured on pianists |
 | `ritard` | tempo falls to 43% along a cube-root curve | [Friberg and Sundberg 1999](https://continuum-hypothesis.com/music/Does_music_performance_allude_to_locomotion_A_mode.pdf) |
 
 Disputed: whether swing ratio falls in a straight line with tempo. [Honing and de Haas 2008](https://mcg.uva.nl/mcg-2023/papers/honing-haas-2008.pdf) found it settles near 2.2 to 1 at slower tempos.
@@ -1111,7 +1112,6 @@ Disputed: whether swing ratio falls in a straight line with tempo. [Honing and d
 
 ## Not done yet
 
-- Staccato and accents as written marks. Measured staccato sounds for 40% of the note ([Bresin](https://www.speech.kth.se/publications/pdfs/bresin_r.pdf)).
 - The soloist playing behind the beat in jazz, about 30 ms at 150 bpm (Nelias et al. 2022).
 - A lowpass that follows how hard a note is played, on top of the recorded layers.
 - Release recordings for the piano.
