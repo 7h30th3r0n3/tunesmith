@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // tunesmith: a music and sound engine for AI agents. One file, no dependencies.
 // Text in, finished audio out, plus a report on what an agent cannot hear.
-export const VERSION = '0.5.0';
+export const VERSION = '0.5.1';
 export const SR = 48000;
 const TAU = Math.PI * 2;
 const db = d => 10 ** (d / 20);
@@ -600,6 +600,9 @@ function limit(L, R, ceil) { // look-ahead limiter: gain is ready before the pea
 // tanh without the harsh aliasing of a plain waveshaper: the average of tanh between two samples, from its antiderivative ln cosh
 const lncosh = x => { const a = Math.abs(x); return a + Math.log1p(Math.exp(-2 * a)) - Math.LN2; };
 const softSat = () => { let x1 = 0, f1 = 0; return x => { const f = lncosh(x), d = x - x1, y = Math.abs(d) > 1e-5 ? (f - f1) / d : Math.tanh((x + x1) / 2); x1 = x; f1 = f; return y; }; };
+// The true peak: the highest point of the wave between samples too, which is what a player's converter reaches (ITU-R BS.1770, 4 times oversampled)
+const TP = [.25, .5, .75].map(u => Array.from({ length: 24 }, (_, k) => { const x = k - 11 - u; return Math.sin(Math.PI * x) / (Math.PI * x) * (.5 + .5 * Math.cos(Math.PI * x / 12)); })); // windowed sinc, three points between samples
+const truePeak = (L, R) => { let p = 0; for (const X of [L, R]) for (let i = 0; i < X.length; i++) { const b = Math.abs(X[i]); if (b > p) p = b; if (b < p * .4 || i < 11 || i > X.length - 13) continue; for (const h of TP) { let y = 0; for (let k = 0; k < 24; k++) y += X[i - 11 + k] * h[k]; if (y > p) p = y; else if (-y > p) p = -y; } } return p; };
 const peakOf = (L, R) => { let p = 0; for (let i = 0; i < L.length; i++) p = Math.max(p, Math.abs(L[i]), Math.abs(R[i])); return p; };
 const rms = (L, R) => { let s = 0; for (let i = 0; i < L.length; i++) s += L[i] * L[i] + R[i] * R[i]; return Math.sqrt(s / (2 * L.length || 1)); };
 
@@ -645,7 +648,9 @@ export function render(text, opt = {}) {
   if (song.loop) { mL = wrap(mL); mR = wrap(mR); N = mL.length; dur = N / SR; for (const k in stems) stems[k] = stems[k].map(wrap); } // the tail plays over the start
   // loudness, then limiter, twice: limiting changes the loudness a little
   let reduced = 0; const oL = Float32Array.from(mL), oR = Float32Array.from(mR); let gain = db(song.loudness - lufs(mL, mR));
-  for (let pass = 0; pass < 2; pass++) { { const c = db(-2.5), cl = x => (Math.abs(x) <= c ? x : Math.sign(x) * (c + (1 - c) * Math.tanh((Math.abs(x) - c) / (1 - c)))); for (let i = 0; i < N; i++) { mL[i] = cl(oL[i] * gain); mR[i] = cl(oR[i] * gain); } } reduced = limit(mL, mR, db(-1.2)); gain *= db(clamp(song.loudness - lufs(mL, mR), -6, 3)); }
+  const top = db(song.loudness > -14 ? -2.1 : -1.1); let ceil = top; // true peak allowed: -1 dB, or -2 dB for louder masters, as streaming services ask
+  for (let pass = 0; pass < 4; pass++) { { const c = db(-2.5), cl = x => (Math.abs(x) <= c ? x : Math.sign(x) * (c + (1 - c) * Math.tanh((Math.abs(x) - c) / (1 - c)))); for (let i = 0; i < N; i++) { mL[i] = cl(oL[i] * gain); mR[i] = cl(oR[i] * gain); } } reduced = limit(mL, mR, ceil); { const tp = truePeak(mL, mR); if (tp > top) ceil *= top / tp; } gain *= db(clamp(song.loudness - lufs(mL, mR), -6, 3)); }
+  { const tp = truePeak(mL, mR); if (tp > top) for (let i = 0; i < N; i++) { mL[i] *= top / tp; mR[i] *= top / tp; } } // whatever is left over after the last pass
   const tail = song.loop ? 0 : Math.min(N, Math.round(.02 * SR)); for (let i = 0; i < tail; i++) { mL[N - 1 - i] *= i / tail; mR[N - 1 - i] *= i / tail; }
   return { L: mL, R: mR, song, sch, dur, stems, report: listen(mL, mR, song, sch, info, reduced, dur) };
 }
@@ -671,7 +676,7 @@ function muddy(sch) { // close intervals deep in the bass turn to mud: nothing t
   return null;
 }
 function listen(L, R, song, sch, info, reduced, dur) {
-  let peak = 0, lr = 0, ll = 0, rr = 0; for (let i = 0; i < L.length; i++) { peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i])); lr += L[i] * R[i]; ll += L[i] ** 2; rr += R[i] ** 2; }
+  let peak = truePeak(L, R), lr = 0, ll = 0, rr = 0; for (let i = 0; i < L.length; i++) { lr += L[i] * R[i]; ll += L[i] ** 2; rr += R[i] ** 2; }
   const notes = [...sch.warnings], loud = lufs(L, R), b = bands(L, R), corr = lr / Math.sqrt(ll * rr || 1), tr = {};
   const top = Math.max(...Object.values(info).map(x => x.level), 1e-9), topPeak = Math.max(...Object.values(info).map(x => x.peak), 1e-9);
   for (const [k, x] of Object.entries(info)) {

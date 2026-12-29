@@ -1,6 +1,6 @@
 {
   "name": "tunesmith",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "A music and sound engine for AI agents. Text in, finished audio out. One file, no dependencies.",
   "type": "module",
   "mcpName": "io.github.7h30th3r0n3/tunesmith",

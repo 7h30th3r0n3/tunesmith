@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.1, 29 December 2026
+- Peaks are now measured and limited as true peaks, between samples too: -1 dB, or -2 dB for masters louder than -14 LUFS, as streaming services ask
+
 ## 0.5.0, 29 December 2026
 - A recorded drum kit (kick, snare, rimshot, side stick, hats, toms, ride, crash) with up to five loudness layers and four takes, an electric bass and an electric guitar, all public domain
 - `reese` bass, `wobble=` on filters, `punch` (parallel drum bus), staccato (`C5.`)

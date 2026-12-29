@@ -53,7 +53,7 @@ Disputed: whether swing ratio falls in a straight line with tempo. [Honing and d
 | Reverb design | 8 delay lines of 70 to 190 ms through a matrix without zeros | [Jot and Chaigne 1991](https://freeverb3-vst.sourceforge.io/doc/10.1.1.48.8176.pdf) |
 | Input diffusers | 4.8, 3.6, 12.7 and 9.3 ms | [Dattorro 1997](https://ccrma.stanford.edu/~dattorro/EffectDesignPart1.pdf) |
 | `glue` | 2 to 1, 30 ms attack, 2 to 4 dB | [Waves](https://www.waves.com/how-to-use-ssl-bus-compressor-classic-mix-glue) |
-| Loudness | -14 LUFS, peaks under -1 dB | [Spotify](https://support.spotify.com/us/artists/article/loudness-normalization/) |
+| Loudness | -14 LUFS, true peaks under -1 dB, or -2 dB for louder masters | [Spotify](https://support.spotify.com/us/artists/article/loudness-normalization/) |
 
 ## Electronic production
 
