@@ -41,6 +41,7 @@ for (const p of PAGES) {
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; connect-src \'self\' https://raw.githubusercontent.com; media-src \'self\' blob:; img-src \'self\' data:; style-src \'self\' \'unsafe-inline\'; worker-src \'self\'; object-src \'none\'; base-uri \'self\'">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(first(md))}">
 <meta property="og:title" content="${esc(title)}">

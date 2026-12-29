@@ -1,5 +1,6 @@
-tunesmith 0.6.0: write a text file, get finished audio.
+tunesmith 0.7.0: write a text file, get finished audio.
 
+  tunesmith 1            // optional: the language version this song was written for
   title Night Drive
   bpm 96
   key A minor            // major minor dorian phrygian lydian mixolydian
@@ -50,6 +51,8 @@ COMMANDS
         --mood upbeat|calm|dark|playful|epic  --cuts 4,8,14  --tune edited.tune  -o out.mp4
   tunesmith score --seconds 20 --cuts 4,8,14 -o music.wav   the soundtrack alone, before any video
         is rendered. Frames work too: --fps 30 --seconds 600f --cuts 120f,240f
+        --events 9.2:click,17:logo  a sound on a named moment.  --stems dir  one file per track
+        --scenes scenes.json  a list such as [{"at":4},{"at":17,"name":"logo"}]
   tunesmith sfx whoosh -o whoosh.wav  one sound effect. pitch=3 len=2 also work
   tunesmith spec                      this page
   tunesmith mcp                       run as an MCP server
@@ -285,6 +288,8 @@ A `.tune` file has settings, then sections, then `play`. One command per line. `
 
 | Line | Meaning | Default |
 |---|---|---|
+| `tunesmith 1` | the version of the language this song was written for. Optional | |
+| `tunesmith 1` | the version of the language this song was written for. Optional | |
 | `title Night Drive` | name of the song | untitled |
 | `bpm 96` | speed, 30 to 240 | 100 |
 | `key A minor` | major, minor, dorian, phrygian, lydian or mixolydian | C major |
@@ -692,6 +697,15 @@ Tools such as Remotion and HyperFrames know their scene times before anything is
 tunesmith score --seconds 20 --cuts 4,8,14 --mood upbeat -o public/music.wav
 tunesmith score --fps 30 --seconds 600f --cuts 120f,240f,420f -o public/music.wav
 ```
+
+Name the moments that need their own sound, and ask for one file per track if you want to mix under a voice yourself:
+
+```
+tunesmith score --seconds 20 --cuts 4,8,14 --events 9.2:click,17:logo --stems public/stems -o public/music.wav
+tunesmith score --seconds 20 --scenes scenes.json -o public/music.wav
+```
+
+`scenes.json` is a list such as `[{"at":4},{"at":8},{"at":17,"name":"logo"}]`. An entry with a name gets that sound: `logo`, or any [sound effect](Sound-effects.md).
 
 Then play it in the composition. In Remotion:
 

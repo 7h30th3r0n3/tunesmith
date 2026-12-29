@@ -27,7 +27,7 @@ cue 8 riser len=1
 cue 8 impact
 ```
 
-No audio model, no API key. One 115 KB JavaScript file with no dependencies. The piano, strings, brass and drums are real recordings from the public domain, fetched the first time you use them. `score` needs ffmpeg.
+No audio model, no API key. One 118 KB JavaScript file with no dependencies. The piano, strings, brass and drums are real recordings from the public domain, fetched the first time you use them. `score` needs ffmpeg.
 
 Five moods to start from: `--mood upbeat`, `calm`, `dark`, `playful` or `epic`. If your cuts are soft fades, give the times yourself: `--cuts 4,8,14`. A video that already has a voice keeps it, with the music underneath.
 

@@ -2,6 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://raw.githubusercontent.com; media-src 'self' blob:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; worker-src 'self'; object-src 'none'; base-uri 'self'">
 <title>Music for a video - tunesmith wiki</title>
 <meta name="description" content="One command gives a silent video a soundtrack:">
 <meta property="og:title" content="Music for a video - tunesmith wiki">
@@ -25,6 +26,10 @@
 <p>Tools such as Remotion and HyperFrames know their scene times before anything is rendered. Give them, and get the soundtrack alone:</p>
 <div class="copy"><pre>tunesmith score --seconds 20 --cuts 4,8,14 --mood upbeat -o public/music.wav
 tunesmith score --fps 30 --seconds 600f --cuts 120f,240f,420f -o public/music.wav</pre><button>Copy</button></div>
+<p>Name the moments that need their own sound, and ask for one file per track if you want to mix under a voice yourself:</p>
+<div class="copy"><pre>tunesmith score --seconds 20 --cuts 4,8,14 --events 9.2:click,17:logo --stems public/stems -o public/music.wav
+tunesmith score --seconds 20 --scenes scenes.json -o public/music.wav</pre><button>Copy</button></div>
+<p><code>scenes.json</code> is a list such as <code>[{&quot;at&quot;:4},{&quot;at&quot;:8},{&quot;at&quot;:17,&quot;name&quot;:&quot;logo&quot;}]</code>. An entry with a name gets that sound: <code>logo</code>, or any <a href="Sound-effects.html">sound effect</a>.</p>
 <p>Then play it in the composition. In Remotion:</p>
 <div class="copy"><pre>import { Audio, staticFile } from 'remotion';
 export const Soundtrack = () =&gt; &lt;Audio src={staticFile('music.wav')} /&gt;;</pre><button>Copy</button></div>

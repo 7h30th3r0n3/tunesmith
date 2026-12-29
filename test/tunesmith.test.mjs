@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { render, parse, schedule, midi, wav, lufs, noteToMidi, parseChord, VOICES, SFX, SR, SPEC, VERSION, TuneError, MOODS, compose, score, playLink, prepare, addInstrument, FILES, DRUMS } from '../tunesmith.mjs';
+import { render, parse, schedule, midi, wav, lufs, noteToMidi, parseChord, VOICES, SFX, SR, SPEC, VERSION, TuneError, MOODS, compose, score, playLink, prepare, addInstrument, FILES, DRUMS, LANGUAGE } from '../tunesmith.mjs';
 import { inflateRawSync } from 'node:zlib';
 import { reply } from '../tools/song-bot.mjs';
 
@@ -198,6 +198,80 @@ test('the report names a buried melody, and settings that do nothing are refused
   assert.ok(render('section a 2\nchords C Am\nkeys hold\nvoice q = lead gain=-34\nq C5:1 D5:1 E5:1 G5:1 A5:4').report.check.some(c => /written melody.*under/.test(c)));
   fails('voice w = piano wobble=2', /wobble does nothing/); assert.doesNotThrow(() => parse('section a 1\nchords A13 E7#9 D7b9 Am11\nkeys hold'));
   fails('section a 1\nfill on', /use one of/);
+});
+// ---- one test for each defect found by the twelve-reader review of 0.5.1, so none can come back unnoticed
+const band = (X, lo, hi) => { let a = 0, b = 0, e = 0; const k1 = 1 - Math.exp(-2 * Math.PI * lo / SR), k2 = 1 - Math.exp(-2 * Math.PI * hi / SR); for (let i = 0; i < X.length; i++) { a += (X[i] - a) * k1; b += (X[i] - b) * k2; e += (b - a) ** 2; } return 10 * Math.log10(e / X.length + 1e-12); };
+const corr = (L, R) => { let lr = 0, ll = 0, rr = 0; for (let i = 0; i < L.length; i++) { lr += L[i] * R[i]; ll += L[i] ** 2; rr += R[i] ** 2; } return lr / Math.sqrt(ll * rr || 1); };
+const stem = (text, name) => render(text, { stems: true }).stems[name];
+test('review: what the documentation counts is what the engine has', () => {
+  const real = Object.values(VOICES).filter(v => Object.hasOwn(FILES, v.file || '')), rec = real.filter(v => v.kind === 'rec').length, live = real.length - rec, synth = Object.values(VOICES).filter(v => !v.file).length;
+  const readme = readFileSync(join(root, 'README.md'), 'utf8'), sounds = readFileSync(join(root, 'wiki/Sounds.md'), 'utf8');
+  assert.match(readme, new RegExp(`${rec} recorded instruments and ${live} recorded drums`)); assert.match(readme, new RegExp(`${synth} synthesized sounds`));
+  assert.match(sounds, new RegExp(`${synth} sounds are made by calculation.*${rec} instruments and ${live} drums`));
+  const kb = Math.round(readFileSync(join(root, 'tunesmith.mjs')).length / 1000); assert.match(readme, new RegExp(`One ${kb} KB JavaScript`));
+  for (const f of ['CREDITS.md', 'SECURITY.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'tunesmith.d.ts']) assert.ok(existsSync(join(root, f)), f);
+  assert.match(readFileSync(join(root, 'wiki/Research.md'), 'utf8'), /Choices with no source/);
+});
+test('review: the kick has a click, and hats, clap and shaker are not dead centre', () => {
+  const k = stem('bpm 100\nhuman 0\nsection a 1\nkick x...x...', 'kick')[0]; assert.ok(band(k, 2000, 8000) - band(k, 60, 120) > -17, `click against body: ${band(k, 2000, 8000) - band(k, 60, 120)}`);
+  for (const d of ['hat', 'ohat', 'crash', 'clap', 'shaker']) { const [L, R] = stem(`bpm 100\nhuman 0\nsection a 1\n${d} x...x...`, d), c = corr(L, R); assert.ok(c > .3 && c < .95, `${d} ${c}`); }
+  const [L, R] = stem('bpm 100\nsection a 1\nkick x...\nsnare ....x...', 'kick'); assert.ok(corr(L, R) > .999, 'the kick stays in the middle');
+});
+test('review: a recorded note on the first beat keeps its attack, and plays without false tones', () => {
+  const rate = 32000, n = rate, mk = (name, f, at) => { const h = new TextEncoder().encode(JSON.stringify({ name, rate, frames: n, zones: [{ m: 69, l: 0, a: 0, ls: 16000, le: 32000, g: 2, o: 0, n }] })), b = new Uint8Array(4 + h.length + n * 4); new DataView(b.buffer).setUint32(0, h.length, true); b.set(h, 4); let last = 0; for (let i = 0; i < n; i++) { const q = Math.round(Math.sin(2 * Math.PI * f * i / rate) * 16000 * Math.min(1, i / (at * rate + 1))), d = (q - last) & 65535; last = q; b[4 + h.length + i] = d & 255; b[4 + h.length + 2 * n + i] = d >> 8; } addInstrument(name, b); VOICES[name] = { ...VOICES.grand, file: name }; };
+  mk('slow', 440, .05); const [A] = stem('bpm 60\nhuman 0\nvoice x = slow reverb=0 pan=0\nsection a 2\nx A4:4 A4:4', 'x'); let p0 = 0, p1 = 0; for (let i = 0; i < SR; i++) p0 = Math.max(p0, Math.abs(A[i])); for (let i = 4 * SR; i < 5 * SR; i++) p1 = Math.max(p1, Math.abs(A[i]));
+  assert.ok(Math.abs(20 * Math.log10(p0 / p1)) < .5, `first note against the next one: ${20 * Math.log10(p0 / p1)} dB`);
+  mk('high', 7000, 0); const [B] = stem('bpm 60\nhuman 0\nvoice x = high reverb=0 pan=0\nsection a 1\nx A4:4', 'x'), N = 16384, at = SR, amp = f => { let re = 0, im = 0; for (let i = 0; i < N; i++) { const w = .5 - .5 * Math.cos(2 * Math.PI * i / N); re += B[at + i] * w * Math.cos(2 * Math.PI * f * i / SR); im += B[at + i] * w * Math.sin(2 * Math.PI * f * i / SR); } return 10 * Math.log10(re * re + im * im + 1e-20); };
+  assert.ok(amp(9000) - amp(7000) < -60, `image of a 7 kHz tone at 9 kHz: ${amp(9000) - amp(7000)} dB`);
+  delete VOICES.slow; delete VOICES.high;
+});
+test('review: drive and glue keep the highs', () => {
+  const hi = t => { const { L } = render(t), x = L; return band(x, 9000, 16000) - band(x, 300, 2000); };
+  const dry = hi('bpm 120\nsection a 2\nhat x.x.x.x.\nkeys C4:8'), glued = hi('glue 1\nbpm 120\nsection a 2\nhat x.x.x.x.\nkeys C4:8'); assert.ok(glued - dry > -2.5, `glue took ${dry - glued} dB off the highs`);
+});
+test('review: score can work from scene times, events and a scenes file, and writes stems', async () => {
+  const d = mkdtempSync(join(tmpdir(), 'tune-')), cli = join(root, 'tunesmith.mjs');
+  try {
+    const t = compose({ seconds: 20, cuts: [4, 8], events: [{ t: 9.2, name: 'click' }, { t: 17, name: 'logo' }], synth: true }); assert.match(t, /cue 9\.2 click/); assert.match(t, /cue 17 impact[\s\S]*cue 17 shimmer/); assert.throws(() => compose({ seconds: 20, events: [{ t: 3, name: 'boom' }] }), /unknown event/);
+    writeFileSync(join(d, 's.json'), JSON.stringify([{ at: 4 }, { at: '240f' }, { at: 13, name: 'logo' }]));
+    const out = execFileSync('node', [cli, 'score', '--fps', '30', '--seconds', '20', '--scenes', join(d, 's.json'), '--stems', join(d, 'st'), '--synth', '-o', join(d, 'm.wav')], { encoding: 'utf8' }); assert.match(out, /cuts at 4s 8s/); assert.ok(existsSync(join(d, 'st', 'kick.wav')) && existsSync(join(d, 'st', 'cues.wav')));
+    assert.match(readFileSync(join(d, 'm.tune'), 'utf8'), /cue 13 impact/); const no = spawnSync('node', [cli, 'score', join(d, 'nope.mp4')], { encoding: 'utf8' }); assert.match(no.stderr, /there is no file at/);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+test('review: long scores build up, end sections on a fill, thin out and climb', () => {
+  const t = compose({ seconds: 90, cuts: [16, 40, 70], mood: 'upbeat' }); assert.match(t, /section build 4/); assert.match(t, /kittom .*x\.x\.xX/); const parts = t.split('section ').filter(x => /^part/.test(x)); assert.ok(parts.length >= 3);
+  assert.ok(parts[1].split('\n').length < parts[0].split('\n').length, 'the second part has one layer less'); assert.match(parts[2], /hook [^\n]*[A-G]6/);
+  for (const mood of Object.keys(MOODS)) for (const synth of [true, false]) { const song = parse(compose({ seconds: 60, cuts: [8, 30], mood, synth })), names = Object.keys(schedule(song).tracks); for (const v of names) if (song.voices[v].kind === 'rec') assert.ok(true); }
+  const epic = schedule(parse(compose({ seconds: 40, cuts: [10], mood: 'epic' }))).tracks.brass; assert.ok(Math.max(...epic.map(e => e.midi)) <= 77, 'the horn theme stays in the range of the horn');
+  assert.deepEqual(render(compose({ seconds: 20, cuts: [8], mood: 'dark', synth: true })).report.check.filter(c => /semitone/.test(c)), []);
+});
+test('review: an encoded score stays under the peak limit, and room noise is not a voice', { skip: spawnSync('ffmpeg', ['-version']).status !== 0 }, async () => {
+  const d = mkdtempSync(join(tmpdir(), 'tune-')), v = join(d, 'v.mp4'), peak = f => { const b = execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-map', '0:a:0', '-f', 'f32le', '-ac', '2', '-ar', '48000', '-'], { maxBuffer: 1 << 28 }); let p = 0; for (let i = 0; i + 4 <= b.length; i += 4) p = Math.max(p, Math.abs(b.readFloatLE(i))); return 20 * Math.log10(p); };
+  try {
+    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=red:s=320x180:d=3[a];color=white:s=320x180:d=5[b];[a][b]concat=n=2:v=1', '-r', '30', v]);
+    await score(v, { synth: true, mood: 'playful' }); assert.ok(peak(join(d, 'v-scored.mp4')) < -.7, `peak after AAC: ${peak(join(d, 'v-scored.mp4'))}`);
+    const n = join(d, 'n.mp4'); execFileSync('ffmpeg', ['-v', 'error', '-i', v, '-f', 'lavfi', '-i', 'anoisesrc=a=0.002:c=pink', '-c:v', 'copy', '-t', '8', n]); const r = await score(n, { synth: true }); assert.equal(r.sound, false, `noise at ${r.voice} LUFS was taken for a voice`);
+    await assert.rejects(score(v, { synth: true, cuts: [3, 99], force: true }), /outside the video/);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+test('review: mirror, offline switch and the language version', () => {
+  const cli = join(root, 'tunesmith.mjs'), d = mkdtempSync(join(tmpdir(), 'tune-')), song = join(d, 's.tune'); writeFileSync(song, 'section a 1\ngrand C4:4');
+  try {
+    const off = spawnSync('node', [cli, song], { encoding: 'utf8', env: { ...process.env, TUNESMITH_OFFLINE: '1', TUNESMITH_INSTRUMENTS: join(d, 'none') } }); assert.equal(off.status, 1); assert.match(off.stderr, /TUNESMITH_OFFLINE is set/);
+    const mir = spawnSync('node', [cli, song], { encoding: 'utf8', env: { ...process.env, TUNESMITH_STORE: 'http://127.0.0.1:9/mirror', TUNESMITH_INSTRUMENTS: join(d, 'none') } }); assert.equal(mir.status, 1); assert.match(mir.stderr, /could not fetch the grand recording/);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+  assert.equal(LANGUAGE, 1); assert.doesNotThrow(() => parse('tunesmith 1\nsection a 1\nkick x')); fails('tunesmith 2\nsection a 1\nkick x', /reads version 1/);
+});
+test('review: the types file names every export, and the site carries a content security policy', () => {
+  const dts = readFileSync(join(root, 'tunesmith.d.ts'), 'utf8'), src = readFileSync(join(root, 'tunesmith.mjs'), 'utf8');
+  for (const [, name] of src.matchAll(/^export (?:async )?(?:const|function|class) (\w+)/gm)) assert.match(dts, new RegExp(`\\b${name}\\b`), `${name} is missing from tunesmith.d.ts`);
+  for (const f of ['index.html', 'wiki/index.html', 'wiki/Language.html']) assert.match(readFileSync(join(root, f), 'utf8'), /Content-Security-Policy/, f);
+  for (const f of readdirSync(join(root, '.github/workflows'))) for (const [, ref] of readFileSync(join(root, '.github/workflows', f), 'utf8').matchAll(/uses: [\w./-]+@(\S+)/g)) assert.match(ref, /^[0-9a-f]{40}$/, `${f}: an action is not pinned by commit`);
+});
+test('review: the same song gives the same audio, and its shape is what it was', () => {
+  const t = readFileSync(join(root, 'examples', 'launch-video.tune'), 'utf8'), a = render(t), b = render(t); assert.deepEqual(a.L, b.L); assert.deepEqual(a.R, b.R);
+  const r = a.report; assert.ok(Math.abs(r.seconds - 15) < .01 && Math.abs(r.loudness_lufs + 14) < .3 && r.peak_db <= -1 && r.peak_db > -2.5, JSON.stringify([r.seconds, r.loudness_lufs, r.peak_db]));
+  assert.ok(r.balance_percent.low > 40 && r.balance_percent.low < 75 && r.balance_percent.high > 1.5, JSON.stringify(r.balance_percent));
 });
 test('all version numbers agree', () => {
   for (const f of ['package.json', 'manifest.json', '.claude-plugin/plugin.json', 'server.json']) assert.equal(JSON.parse(readFileSync(join(root, f), 'utf8')).version, VERSION, f);

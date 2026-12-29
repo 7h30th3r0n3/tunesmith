@@ -27,6 +27,15 @@ tunesmith score --seconds 20 --cuts 4,8,14 --mood upbeat -o public/music.wav
 tunesmith score --fps 30 --seconds 600f --cuts 120f,240f,420f -o public/music.wav
 ```
 
+Name the moments that need their own sound, and ask for one file per track if you want to mix under a voice yourself:
+
+```
+tunesmith score --seconds 20 --cuts 4,8,14 --events 9.2:click,17:logo --stems public/stems -o public/music.wav
+tunesmith score --seconds 20 --scenes scenes.json -o public/music.wav
+```
+
+`scenes.json` is a list such as `[{"at":4},{"at":8},{"at":17,"name":"logo"}]`. An entry with a name gets that sound: `logo`, or any [sound effect](Sound-effects.md).
+
 Then play it in the composition. In Remotion:
 
 ```

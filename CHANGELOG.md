@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.6.0, 29 December 2026
+## 0.7.0, 29 December 2026
+The rest of the twelve-reader review, and a test for each defect it found.
+- `score`: `--events 9.2:click,17:logo` puts a sound on a named moment, `--scenes scenes.json` reads scene times from a file, `--stems dir` writes one file per track. Long scores thin out and the tune climbs an octave the third time
+- Sound: saturated tracks and `glue` no longer lose their highs, clap and shaker are a little wide
+- A song may start with `tunesmith 1`, the version of the language it was written for
+- TypeScript types (`tunesmith.d.ts`), a content security policy on the site
+- Examples: warehouse, pocket-quest and night-tube now change as they go
+- Ten new tests, one per defect found by the review, including one that compares what the documentation counts with what the engine has
+
+
 After a review by twelve readers with different jobs. Thirteen claims in the documentation were wrong or too strong, and are corrected.
 - `tunesmith score --seconds 20 --cuts 4,8,14 -o music.wav`: the soundtrack alone, from scene times, before any video is rendered. Times can be frames (`--fps 30 --cuts 120f`)
 - Sound: recorded notes use a better interpolation (fewer false tones in the highs), a note on the very first beat keeps its attack, kicks have an audible click, hats and cymbals are no longer dead centre, the snare's lower microphone is in phase, the reverb uses Dattorro's diffuser lengths

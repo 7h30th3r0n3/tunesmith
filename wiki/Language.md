@@ -6,6 +6,8 @@ A `.tune` file has settings, then sections, then `play`. One command per line. `
 
 | Line | Meaning | Default |
 |---|---|---|
+| `tunesmith 1` | the version of the language this song was written for. Optional | |
+| `tunesmith 1` | the version of the language this song was written for. Optional | |
 | `title Night Drive` | name of the song | untitled |
 | `bpm 96` | speed, 30 to 240 | 100 |
 | `key A minor` | major, minor, dorian, phrygian, lydian or mixolydian | C major |

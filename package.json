@@ -1,16 +1,45 @@
 {
   "name": "tunesmith",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "A music and sound engine for AI agents. Text in, finished audio out. One file, no dependencies.",
   "type": "module",
   "mcpName": "io.github.7h30th3r0n3/tunesmith",
   "homepage": "https://7h30th3r0n3.github.io/tunesmith/",
-  "repository": { "type": "git", "url": "git+https://github.com/7h30th3r0n3/tunesmith.git" },
-  "bin": { "tunesmith": "tunesmith.mjs" },
-  "exports": "./tunesmith.mjs",
-  "files": ["tunesmith.mjs", "skills", "examples/*.tune"],
-  "scripts": { "test": "node --test" },
-  "engines": { "node": ">=20" },
-  "keywords": ["music", "audio", "synth", "ai-agents", "agent-skill", "sound-effects", "claude-code", "codex"],
-  "license": "MIT"
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/7h30th3r0n3/tunesmith.git"
+  },
+  "bin": {
+    "tunesmith": "tunesmith.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./tunesmith.d.ts",
+      "default": "./tunesmith.mjs"
+    }
+  },
+  "files": [
+    "tunesmith.mjs",
+    "tunesmith.d.ts",
+    "skills",
+    "examples/*.tune"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "music",
+    "audio",
+    "synth",
+    "ai-agents",
+    "agent-skill",
+    "sound-effects",
+    "claude-code",
+    "codex"
+  ],
+  "license": "MIT",
+  "types": "./tunesmith.d.ts"
 }

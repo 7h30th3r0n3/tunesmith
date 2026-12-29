@@ -12,6 +12,8 @@ node --test
 
 `--single-branch` skips the 100 MB of recorded instruments, which live on the `instruments-1` branch. The tests fetch the few they need. Some tests need ffmpeg and are skipped without it.
 
+The site is checked in a real browser by `python tools/browser-check.py OUT_DIR URL`, which needs Playwright and Chrome. It is not part of `node --test`.
+
 ## What helps most
 
 1. **Songs.** Add a `.tune` file to `examples/`, or [paste one in an issue](https://github.com/7h30th3r0n3/tunesmith/issues/new?template=song.yml). The tests check that it renders with a clean report.

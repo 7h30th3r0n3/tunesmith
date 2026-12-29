@@ -11,11 +11,21 @@ section in 8
   hat    ..x...x...x...x.
   shaker xoxoxoxoxoxoxoxo
 
-section groove 16
+// the groove comes in two halves: first the drums and the sub, then the acid line and the chords on top
+section groove 8
   chords Fm9 Fm9 Dbmaj7 Eb
-  kick   X...X...X...X...
+  kick   X...X...X...X... X...X...X...X... X...X...X...X... X...X...X...X... X...X...X...X... X...X...X...X... X...X...X...X... X...X...X.x.X.xx
+  clap   ....x.......x...
+  hat    ..x...x...x...x. ..x...x...x...x. ..x...x...x...x. ..x...x...x..3x6
+  shaker xoxoxoxoxoxoxoxo
+  sub    root ..x...x...x...x.
+
+section groove2 8 gain=1
+  chords Fm9 Fm9 Dbmaj7 Eb
+  kick   X...X...X...X... X...X...X...X... X...X...X...X... X...X...X...X... X...X...X...X... X...X...X...X... X...X...X...X... X...X...X.......
   clap   ....x.......x...
   hat    ..x...x...x...x.
+  ohat   ......x.......x.
   shaker xoxoxoxoxoxoxoxo
   sub    root ..x...x...x...x.
   acid   F2:.25 F3:.25 -:.25 F2:.25 Ab2:.25 -:.25 F2:.25 C3:.25 -:.25 F2:.25 Eb3:.25 -:.25 F2:.25 Ab2:.25 C3:.25 Eb2:.25
@@ -27,5 +37,5 @@ section break 8
   chord  stab ...x..x...x.....
   bell   C6:2 Ab5:2 | G5:4 | Ab5:2 C6:2 | Eb6:4
 
-play in groove break groove
+play in groove groove2 break groove2
 cue 58.2 riser gain=-3

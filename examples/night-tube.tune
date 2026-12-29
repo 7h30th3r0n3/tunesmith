@@ -42,6 +42,22 @@ section break 4 lowpass=8000>500
   keys2  stab x.....x.....x...
   hh     ................ ................ x.x.x.x.x.x.x.x. x.x.3.3.6.6.6.6.
 
+// the second drop: the same, with an open hat and a crash to mark it
+section drop2 16 gain=1
+  chords Fm9 Fm9 Dbmaj7 Dbmaj7 Abmaj7 Abmaj7 Eb Eb
+  kk     x.........x..... x.....x...x.....
+  sn     ....x.......x...
+  ghost  .......x.x...... .......x.....x.x
+  hh     x.o.x.o.x.o.x.o. x.o.x.o.x.o.x.3.
+  kitride x...x...x...x...
+  shaker oxoxoxoxoxoxoxox
+  kitopen ..x...x...x...x.
+  kitcrash x...............................................................................................................................................................................................................................................................
+  reese  F1:1.5 -:.25 F1:.25 Ab1:.5 ~G1:.5 F1:1 | F1:1.5 -:.25 F1:.25 C2:.5 ~Bb1:.5 Ab1:1 | Db2:1.5 -:.25 Db2:.25 F2:.5 ~Eb2:.5 Db2:1 | Db2:1.5 -:.25 Db2:.25 Ab1:.5 ~Bb1:.5 Ab1:1 | Ab1:1.5 -:.25 Ab1:.25 C2:.5 ~Bb1:.5 Ab1:1 | Ab1:1.5 -:.25 Ab1:.25 Eb2:.5 ~C2:.5 Bb1:1 | Eb2:1.5 -:.25 Eb2:.25 G2:.5 ~F2:.5 Eb2:1 | Eb2:1.5 -:.25 Eb2:.25 Bb1:.5 ~C2:.5 Db2:1
+  pad    hold
+  keys2  stab x.....x.....x...
+  bell2  mf C5:1.5 Ab4:.5 -:2 | -:2 Eb5:1 C5:1 | F5:1.5 Eb5:.5 -:2 | -:2 Ab5:1 F5:1 | Eb5:1.5 C5:.5 -:2 | -:2 G5:1 Eb5:1 | f G5:1.5 F5:.5 -:2 | -:1 Bb5:1 G5:2
+
 section out 4 fade=out
   chords Fm9 Dbmaj7
   pad    hold
@@ -53,4 +69,4 @@ cue 11.034 impact gain=-3
 cue 38.621 riser gain=-4 len=3
 cue 38.621 impact gain=-2
 
-play intro drop break drop out
+play intro drop break drop2 out
