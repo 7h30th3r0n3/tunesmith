@@ -1,0 +1,25 @@
+title Rainy Desk
+bpm 78
+swing .3
+key D dorian
+voice nylon = guitar pan=.2 reverb=.3
+
+section a 8
+  chords Dm9 G9 Cmaj9 Am7
+  kick   x.....o...x.....
+  snare  ....x.......x..o
+  hat    x.x.x.x.x.x.x.x.
+  bass   root x.....x...x.....
+  keys   hold
+  nylon  -:4 | -:1 F4:.5 A4:.5 B4:1 A4:1 | G4:3 E4:1 | -:4 | -:4 | -:1 F4:.5 A4:.5 D5:1 B4:1 | C5:3 B4:1 | A4:4
+
+section b 8
+  chords Fmaj7 Em7 Dm9 G7
+  kick   x.....o...x...o.
+  snare  ....x.......x...
+  hat    x.xox.x.x.xox.x.
+  bass   walk
+  keys   stab x.....x...o.....
+  nylon  C5:1.5 A4:.5 F4:2 | B4:1.5 G4:.5 E4:2 | F4:1 A4:1 C5:1 E5:1 | D5:4
+
+play a b a

@@ -1,0 +1,641 @@
+#!/usr/bin/env node
+// tunesmith: a music and sound engine for AI agents. One file, no dependencies.
+// Text in, finished audio out, plus a report on what an agent cannot hear.
+export const VERSION = '0.1.0';
+export const SR = 48000;
+const TAU = Math.PI * 2;
+const db = d => 10 ** (d / 20);
+const toDb = x => (x > 1e-9 ? 20 * Math.log10(x) : -180);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const hz = m => 440 * 2 ** ((m - 69) / 12);
+
+export class TuneError extends Error {
+  constructor(line, msg, fix) {
+    super(`line ${line}: ${msg}${fix ? `\n  fix: ${fix}` : ''}`);
+    this.line = line; this.fix = fix;
+  }
+}
+function rng(seed) { // mulberry32: the same file always gives the same audio
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+
+/* ---------- theory ---------- */
+const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const SCALES = {
+  major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10],
+  phrygian: [0, 1, 3, 5, 7, 8, 10], lydian: [0, 2, 4, 6, 7, 9, 11], mixolydian: [0, 2, 4, 5, 7, 9, 10],
+};
+const CHORDS = {
+  '': [0, 4, 7], m: [0, 3, 7], 5: [0, 7], 6: [0, 4, 7, 9], m6: [0, 3, 7, 9], 7: [0, 4, 7, 10], m7: [0, 3, 7, 10],
+  maj7: [0, 4, 7, 11], 9: [0, 4, 7, 10, 14], m9: [0, 3, 7, 10, 14], maj9: [0, 4, 7, 11, 14], add9: [0, 4, 7, 14],
+  madd9: [0, 3, 7, 14], sus2: [0, 2, 7], sus4: [0, 5, 7], '7sus4': [0, 5, 7, 10], dim: [0, 3, 6], dim7: [0, 3, 6, 9],
+  m7b5: [0, 3, 6, 10], aug: [0, 4, 8], m11: [0, 3, 7, 10, 14, 17],
+};
+const acc = s => (s === '#' ? 1 : s === 'b' ? -1 : 0);
+export function noteToMidi(s) {
+  const m = /^([A-G])([#b]?)(-?\d)$/.exec(s);
+  return m ? PC[m[1]] + acc(m[2]) + 12 * (+m[3] + 1) : null;
+}
+const midiName = m => NAMES[m % 12] + (Math.floor(m / 12) - 1);
+export function parseChord(s) {
+  const m = /^([A-G])([#b]?)([^/]*)(?:\/([A-G])([#b]?))?$/.exec(s);
+  if (!m || !(m[3] in CHORDS)) return null;
+  const root = (PC[m[1]] + acc(m[2]) + 12) % 12;
+  return { name: s, root, bass: m[4] ? (PC[m[4]] + acc(m[5]) + 12) % 12 : root, iv: CHORDS[m[3]] };
+}
+
+/* ---------- voices ---------- */
+// kind, gain dB, pan, reverb send, delay send, duck (dips when the kick hits)
+const V = (kind, gain, pan, reverb, delay, duck, more = {}) => ({ kind, gain, pan, reverb, delay, duck, ...more });
+export const VOICES = {
+  kick: V('kick', -4, 0, 0, 0, 0), snare: V('snare', -6.5, 0, .16, 0, 0), clap: V('clap', -7, .05, .22, 0, 0),
+  hat: V('hat', -11, .22, .03, 0, 0), ohat: V('ohat', -15, .22, .06, 0, 0), shaker: V('shaker', -13, -.3, .06, 0, 0),
+  rim: V('rim', -10, -.18, .14, 0, 0), tom: V('tom', -10, -.1, .16, 0, 0), crash: V('crash', -17, .1, .25, 0, 0),
+  bass: V('bass', -10, 0, 0, 0, .5, { cutoff: 1100, center: 36 }), sub: V('sub', -11, 0, 0, 0, .6, { center: 33 }),
+  pad: V('pad', -20, 0, .4, 0, .4, { cutoff: 2600, attack: .5, release: 1.2, center: 60 }),
+  strings: V('strings', -18, 0, .4, 0, .15, { cutoff: 4500, attack: .22, release: .7, center: 64 }),
+  keys: V('epiano', -13, -.08, .2, .06, .15, { release: .3, center: 60 }),
+  piano: V('piano', -11, -.05, .24, 0, .05, { release: .35, center: 62 }),
+  organ: V('organ', -15, .1, .2, 0, .2, { release: .08, center: 60 }),
+  pluck: V('pluck', -6, .16, .25, .22, .1, { cutoff: 5000, release: .5, center: 66 }),
+  guitar: V('guitar', -6, -.16, .2, .04, .05, { cutoff: 3600, release: .5, center: 57 }),
+  lead: V('lead', -12.5, .04, .22, .22, .12, { cutoff: 5200, attack: .012, release: .16, center: 72 }),
+  square: V('square', -16, -.06, .12, .16, .1, { cutoff: 6500, release: .06, center: 69 }),
+  bell: V('bell', -13, .2, .4, .2, 0, { release: 1.6, center: 78 }),
+};
+const DRUMS = new Set(['kick', 'snare', 'clap', 'hat', 'ohat', 'shaker', 'rim', 'tom', 'crash']);
+const NUM = { gain: [-60, 12], pan: [-1, 1], reverb: [0, 1], delay: [0, 1], duck: [0, 1], cutoff: [80, 18000], attack: [.001, 4], release: [.01, 6], center: [24, 96] };
+
+/* ---------- parser ---------- */
+const near = (w, list) => {
+  const d = (a, b) => { const p = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { let q = p[0]; p[0] = i; for (let j = 1; j <= b.length; j++) { const t = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, q + (a[i - 1] !== b[j - 1])); q = t; } } return p[b.length]; };
+  const best = [...list].map(x => [d(w, x), x]).sort((a, b) => a[0] - b[0])[0];
+  return best && best[0] <= 2 ? `did you mean "${best[1]}"?` : `use one of: ${[...list].join(' ')}`;
+};
+export function parse(text) {
+  const song = { title: 'untitled', bpm: 100, beats: 4, swing: 0, root: 0, scale: 'major', loudness: -14, voices: {}, sections: {}, play: null, cues: [], length: null, seed: 1 };
+  for (const [k, v] of Object.entries(VOICES)) song.voices[k] = { ...v };
+  let sec = null;
+  const lines = text.replace(/\r/g, '').split('\n');
+  lines.forEach((raw, i) => {
+    const n = i + 1, line = raw.replace(/(^|\s)\/\/.*$/, '').trim();
+    if (!line) return;
+    const [w, ...restA] = line.split(/\s+/), rest = restA.join(' ');
+    const number = (s, lo, hi, what) => {
+      const x = Number(s);
+      if (s === undefined || s === '' || !Number.isFinite(x) || x < lo || x > hi) throw new TuneError(n, `${what} must be a number from ${lo} to ${hi}, got "${s ?? ''}"`);
+      return x;
+    };
+    switch (w) {
+      case 'title': song.title = rest.replace(/^"|"$/g, ''); return;
+      case 'bpm': song.bpm = number(rest, 30, 240, 'bpm'); return;
+      case 'beats': song.beats = number(rest, 2, 7, 'beats per bar'); if (song.beats % 1) throw new TuneError(n, 'beats per bar must be a whole number'); return;
+      case 'swing': song.swing = number(rest, 0, .6, 'swing'); return;
+      case 'seed': song.seed = number(rest, 0, 1e9, 'seed'); return;
+      case 'loudness': song.loudness = number(rest, -30, -8, 'loudness (LUFS)'); return;
+      case 'length': song.length = number(rest.replace(/s$/, ''), .1, 900, 'length in seconds'); return;
+      case 'key': {
+        const m = /^([A-G])([#b]?)\s*(\w+)?$/.exec(rest), sc = m && (m[3] || 'major');
+        if (!m || !(sc in SCALES)) throw new TuneError(n, `unknown key "${rest}"`, `write for example "key A minor". Scales: ${Object.keys(SCALES).join(' ')}`);
+        song.root = (PC[m[1]] + acc(m[2]) + 12) % 12; song.scale = sc; return;
+      }
+      case 'voice': {
+        const [name, ...opts] = restA;
+        if (!/^[a-z]\w*$/.test(name || '')) throw new TuneError(n, 'a voice needs a lowercase name', 'voice melody = lead cutoff=2000');
+        let o = opts;
+        if (o[0] === '=') {
+          if (!VOICES[o[1]]) throw new TuneError(n, `unknown sound "${o[1]}"`, near(o[1] || '', Object.keys(VOICES)));
+          if (VOICES[name] && name !== o[1]) throw new TuneError(n, `"${name}" is already a built-in sound`, 'pick a new name');
+          song.voices[name] = { ...VOICES[o[1]] }; o = o.slice(2);
+        }
+        if (!song.voices[name]) throw new TuneError(n, `unknown voice "${name}"`, `define it first: voice ${name} = lead`);
+        for (const kv of o) {
+          const [k, v] = kv.split('=');
+          if (!NUM[k]) throw new TuneError(n, `unknown setting "${k}"`, near(k, Object.keys(NUM)));
+          song.voices[name][k] = number(v, ...NUM[k], k);
+        }
+        return;
+      }
+      case 'section': {
+        const [name, bars, ...o] = restA;
+        if (!/^[a-z]\w*$/i.test(name || '')) throw new TuneError(n, 'a section needs a name and a number of bars', 'section verse 8');
+        if (song.sections[name]) throw new TuneError(n, `section "${name}" already exists`);
+        sec = { name, bars: number(bars, 1, 128, 'bars'), line: n, chords: null, parts: [], gain: 0, fade: null };
+        if (sec.bars % 1) throw new TuneError(n, 'bars must be a whole number');
+        for (const kv of o) {
+          const [k, v] = kv.split('=');
+          if (k === 'gain') sec.gain = number(v, -40, 12, 'gain');
+          else if (k === 'fade' && (v === 'in' || v === 'out')) sec.fade = v;
+          else throw new TuneError(n, `unknown section setting "${kv}"`, 'use gain=-3, fade=in or fade=out');
+        }
+        song.sections[name] = sec; return;
+      }
+      case 'play':
+        song.play = [];
+        for (const t of restA) {
+          const m = /^(\w+?)(?:x(\d+))?$/.exec(t);
+          const name = song.sections[t] ? t : m && m[1];
+          if (!song.sections[name]) throw new TuneError(n, `no section called "${t}"`, `put "play" last. Sections so far: ${Object.keys(song.sections).join(' ') || 'none'}`);
+          for (let k = 0; k < (song.sections[t] ? 1 : +(m[2] || 1)); k++) song.play.push(name);
+        }
+        return;
+      case 'cue': {
+        const [at, name, ...o] = restA, c = { t: number((at || '').replace(/s$/, ''), 0, 900, 'cue time in seconds'), name, line: n, gain: 0, pitch: 0, len: 1, pan: 0 };
+        if (!SFX[name]) throw new TuneError(n, `unknown sound effect "${name}"`, near(name || '', Object.keys(SFX)));
+        for (const kv of o) {
+          const [k, v] = kv.split('='), lim = { gain: [-40, 12], pitch: [-36, 36], len: [.2, 6], pan: [-1, 1] }[k];
+          if (!lim) throw new TuneError(n, `unknown cue setting "${kv}"`, 'use gain= pitch= len= pan=');
+          c[k] = number(v, ...lim, k);
+        }
+        song.cues.push(c); return;
+      }
+    }
+    if (!sec) throw new TuneError(n, `"${w}" is not a command`, near(w, ['title', 'bpm', 'key', 'swing', 'beats', 'loudness', 'length', 'seed', 'voice', 'section', 'play', 'cue']));
+    if (w === 'chords') {
+      const bars = restA.filter(x => x !== '|').map(b => b.split(',').map(c => {
+        const ch = parseChord(c);
+        if (!ch) throw new TuneError(n, `unknown chord "${c}"`, `endings: ${Object.keys(CHORDS).filter(Boolean).join(' ')}. One chord per bar, "Am,F" for two in a bar`);
+        return ch;
+      }));
+      if (!bars.length) throw new TuneError(n, 'chords needs at least one chord');
+      sec.chords = bars; return;
+    }
+    if (!song.voices[w]) throw new TuneError(n, `"${w}" is not a voice or a command`, near(w, [...Object.keys(song.voices), 'chords', 'section', 'play']));
+    if (!rest) throw new TuneError(n, `"${w}" has nothing to play`);
+    sec.parts.push({ voice: w, src: rest, line: n });
+  });
+  const names = Object.keys(song.sections);
+  if (!song.play) song.play = names;
+  if (!song.play.length && !song.cues.length) throw new TuneError(lines.length, 'nothing to play', 'add a section, or a cue such as "cue 0 whoosh"');
+  return song;
+}
+
+const gridOf = (s, line) => {
+  const g = s.replace(/[\s|]/g, '');
+  if (!g || /[^xXo.]/.test(g)) throw new TuneError(line, `bad rhythm "${s}"`, 'use x (hit) X (loud) o (soft) . (rest), 4 characters per beat, for example x...x...x...x...');
+  return g;
+};
+const VEL = { x: .8, X: 1, o: .45 };
+
+export function schedule(song) {
+  const beat = 60 / song.bpm, tracks = {}, warnings = [], marks = [];
+  const scale = SCALES[song.scale].map(x => (x + song.root) % 12);
+  let t0 = 0;
+  const at = b => { // swing pushes every second sixteenth
+    const s = b * 4, k = Math.floor(s + 1e-6);
+    return (b + (k % 2 && Math.abs(s - k) < 1e-6 ? song.swing * .25 : 0)) * beat;
+  };
+  const add = (v, b, d, midi, vel, out) => (tracks[v] ||= []).push({ t: t0 + at(b), dur: d * beat, midi, vel, out });
+  let voicing = {};
+  for (const name of song.play) {
+    const s = song.sections[name], total = s.bars * song.beats;
+    marks.push({ name, t: t0, dur: total * beat, gain: s.gain, fade: s.fade });
+    const spans = []; // chord timeline in beats
+    if (s.chords) for (let b = 0; b < s.bars; b++) {
+      const c = s.chords[b % s.chords.length];
+      c.forEach((ch, i) => spans.push({ b: b * song.beats + i * song.beats / c.length, d: song.beats / c.length, ch }));
+    }
+    const chordAt = b => { let r = spans[0]; for (const x of spans) if (x.b <= b + 1e-6) r = x; return r; };
+    const voiced = (v, ch) => { // smallest move from the previous chord
+      const c = song.voices[v].center, prev = voicing[v] || c;
+      let best = null;
+      for (let base = c - 14; base <= c + 6; base++) {
+        if (((base % 12) + 12) % 12 !== ch.root) continue;
+        for (let inv = 0; inv < Math.min(3, ch.iv.length); inv++) {
+          const ns = ch.iv.map((x, i) => base + x + (i < inv ? 12 : 0)).sort((a, b) => a - b);
+          const mean = ns.reduce((a, b) => a + b) / ns.length, cost = Math.abs(mean - prev) + .6 * Math.abs(mean - c);
+          if (!best || cost < best.cost) best = { ns, cost, mean };
+        }
+      }
+      voicing[v] = best.mean; return best.ns;
+    };
+    for (const p of s.parts) {
+      const v = p.voice, kind = song.voices[v].kind, words = p.src.split(/\s+/);
+      if (DRUMS.has(kind)) {
+        const g = gridOf(p.src, p.line);
+        for (let k = 0; k < total * 4; k++) { const c = g[k % g.length]; if (c !== '.') add(v, k / 4, .25, 60, VEL[c]); }
+        continue;
+      }
+      const mode = words[0], arg = words.slice(1).join(' ');
+      if (['hold', 'stab', 'arp', 'root', 'walk'].includes(mode)) {
+        if (!spans.length) throw new TuneError(p.line, `"${mode}" follows the chords, but section "${name}" has none`, 'add a line such as: chords Am F C G');
+        if (mode === 'hold') for (const x of spans) voiced(v, x.ch).forEach((m, i) => add(v, x.b, x.d, m, .75 - i * .02));
+        else if (mode === 'arp') {
+          const [dir = 'up', div = '8'] = words.slice(1), step = 4 / +div;
+          if (!['up', 'down', 'updown', 'random'].includes(dir) || !['4', '8', '12', '16'].includes(div)) throw new TuneError(p.line, `bad arp "${arg}"`, 'arp up|down|updown|random 4|8|12|16');
+          const r = rng(hash(v + name) + song.seed);
+          for (const x of spans) {
+            let ns = voiced(v, x.ch); ns = [...ns, ns[0] + 12];
+            const seq = dir === 'up' ? ns : dir === 'down' ? [...ns].reverse() : [...ns, ...ns.slice(1, -1).reverse()];
+            const cnt = Math.round(x.d / step);
+            for (let k = 0; k < cnt; k++) add(v, x.b + k * step, step * .95, dir === 'random' ? ns[Math.floor(r() * ns.length)] : seq[k % seq.length], k % 4 ? .62 : .85);
+          }
+        } else {
+          const g = gridOf(arg || (mode === 'walk' ? 'x...x...x...x...' : 'x...............'), p.line);
+          for (let k = 0; k < total * 4; k++) {
+            const c = g[k % g.length]; if (c === '.') continue;
+            let d = 1; while (k + d < total * 4 && g[(k + d) % g.length] === '.' && d < 16) d++;
+            const x = chordAt(k / 4), low = (pc) => { let m = song.voices[v].center - 5; while (((m % 12) + 12) % 12 !== pc) m++; return m; };
+            const len = Math.min(d / 4, x.b + x.d - k / 4);
+            if (mode === 'stab') voiced(v, x.ch).forEach(m => add(v, k / 4, Math.min(len, .5) * .9, m, VEL[c]));
+            else if (mode === 'root') add(v, k / 4, len * .92, low(x.ch.bass), VEL[c]);
+            else {
+              const q = Math.round((k / 4 - x.b)) % 4, tones = [x.ch.bass, (x.ch.root + x.ch.iv[1]) % 12, (x.ch.root + 7) % 12];
+              const nx = spans[(spans.indexOf(x) + 1) % spans.length];
+              add(v, k / 4, len * .92, q === 3 && x.d >= 4 ? low(nx.ch.bass) + (low(nx.ch.bass) > low(x.ch.bass) ? -1 : 1) : low(tones[q % 3]), VEL[c]);
+            }
+          }
+        }
+        continue;
+      }
+      // written melody: A4:1.5 is a note and its length in beats, - is a rest, | checks the bar
+      const toks = p.src.match(/\[[^\]]*\](?::[\d.]+)?|\S+/g); let b = 0; const evs = [];
+      for (const tk of toks) {
+        if (tk === '|') {
+          const off = b % song.beats;
+          if (off > 1e-6 && song.beats - off > 1e-6) throw new TuneError(p.line, `the bar before this "|" has ${+off.toFixed(3)} beats, not ${song.beats}`, 'lengths are in beats: C5:1 is a quarter note, C5:.5 an eighth');
+          continue;
+        }
+        const m = /^(\[[^\]]*\]|[^:]+)(?::([\d.]+))?$/.exec(tk), len = m && m[2] !== undefined ? +m[2] : 1;
+        if (!m || !(len > 0)) throw new TuneError(p.line, `cannot read "${tk}"`, 'write notes like A4:1.5, rests like -:1, chords like [A3 C4 E4]:2');
+        if (m[1] !== '-') for (const q of m[1].replace(/[[\]]/g, '').trim().split(/\s+/)) {
+          const soft = q.endsWith('?'), loud = q.endsWith('!'), midi = noteToMidi(q.replace(/[?!]$/, ''));
+          if (midi === null) throw new TuneError(p.line, `"${q}" is not a note`, 'write a letter, optional # or b, and an octave: F#4. Or use hold, stab, arp, root, walk');
+          const x = spans.length ? chordAt(b % total) : null;
+          const out = !scale.includes(midi % 12) && !(x && x.ch.iv.some(i => (x.ch.root + i) % 12 === midi % 12));
+          evs.push({ b, len, midi, vel: soft ? .5 : loud ? 1 : .8, out });
+        }
+        b += len;
+      }
+      if (b > total + 1e-6) throw new TuneError(p.line, `this part is ${+b.toFixed(3)} beats, but section "${name}" is ${total}`, `cut it, or make the section ${Math.ceil(b / song.beats)} bars`);
+      if (Math.abs(total / b - Math.round(total / b)) > 1e-6) warnings.push(`line ${p.line}: ${v} is ${+b.toFixed(3)} beats and does not repeat evenly in ${total}`);
+      for (let o = 0; o < total - 1e-6; o += b) for (const e of evs) if (o + e.b < total - 1e-6) add(v, o + e.b, Math.min(e.len, total - o - e.b) * .96, e.midi, e.vel, e.out);
+    }
+    t0 += total * beat;
+  }
+  return { tracks, marks, end: t0, warnings: [...new Set(warnings)] };
+}
+
+/* ---------- synthesis ---------- */
+class Svf { // state variable filter, stable while the cutoff moves
+  constructor() { this.a = 0; this.b = 0; }
+  set(f, q) { this.g = Math.tan(Math.PI * clamp(f, 10, SR * .45) / SR); this.k = 1 / q; this.d = 1 / (1 + this.g * (this.g + this.k)); }
+  run(x) {
+    const v3 = x - this.b, v1 = this.d * (this.a + this.g * v3), v2 = this.b + this.g * v1;
+    this.a = 2 * v1 - this.a; this.b = 2 * v2 - this.b; this.bp = v1; this.lp = v2; this.hp = x - this.k * v1 - v2; return v2;
+  }
+}
+const blep = (p, dt) => { if (p < dt) { p /= dt; return p + p - p * p - 1; } if (p > 1 - dt) { p = (p - 1) / dt; return p * p + p + p + 1; } return 0; };
+const adsr = (t, dur, a, d, s, r) => {
+  const on = x => (x < a ? x / a : s + (1 - s) * Math.exp(-(x - a) / d));
+  return t < dur ? on(t) : on(dur) * Math.exp(-(t - dur) / (r / 4));
+};
+const fadeEnd = (i, n) => Math.min(1, (n - i) / 240);
+
+function synthNote(v, e, L, R, rand) {
+  const f = hz(e.midi), i0 = Math.round(e.t * SR), g0 = e.vel * e.vel * .5 + e.vel * .5;
+  const write = (len, fn) => { const n = Math.min(Math.floor(len * SR), L.length - i0); for (let i = 0; i < n; i++) { const w = fadeEnd(i, n), o = fn(i / SR, i); L[i0 + i] += o[0] * g0 * w; R[i0 + i] += o[1] * g0 * w; } };
+  const o = [0, 0], mono = x => { o[0] = o[1] = x; return o; };
+  const saws = (n, det, spread) => {
+    const os = []; for (let k = 0; k < n; k++) { const u = n > 1 ? k / (n - 1) * 2 - 1 : 0; os.push({ p: rand(), dt: f * 2 ** (u * det / 1200) / SR, l: Math.sqrt((1 - u * spread) / 2), r: Math.sqrt((1 + u * spread) / 2) }); }
+    const k = 1 / Math.sqrt(n);
+    return () => { let l = 0, r = 0; for (const x of os) { const y = (2 * x.p - 1 - blep(x.p, x.dt)) * k; l += y * x.l; r += y * x.r; x.p += x.dt; if (x.p >= 1) x.p -= 1; } o[0] = l; o[1] = r; };
+  };
+  const { kind, cutoff, attack, release: rel } = v;
+  if (kind === 'pad' || kind === 'strings') {
+    const src = kind === 'pad' ? saws(7, 16, .9) : saws(5, 9, .7), fl = new Svf(), fr = new Svf(), ph = rand() * TAU, a = Math.min(attack, e.dur * .5);
+    write(e.dur + rel, (t, i) => {
+      src(); if (i % 32 === 0) { const c = cutoff * (1 + .25 * Math.sin(TAU * .13 * t + ph)) * (.55 + .45 * Math.min(1, t / (a * 2))); fl.set(c, .75); fr.set(c, .75); }
+      const env = adsr(t, e.dur, a, 1.5, .85, rel); o[0] = fl.run(o[0]) * env * 1.2; o[1] = fr.run(o[1]) * env * 1.2; return o;
+    });
+  } else if (kind === 'lead') {
+    const src = saws(3, 7, .5), fl = new Svf(), fr = new Svf();
+    write(e.dur + rel, (t, i) => {
+      src(); if (i % 16 === 0) { const c = cutoff * (.45 + .9 * Math.exp(-t / .16)) + f; fl.set(c, 1.1); fr.set(c, 1.1); }
+      const env = adsr(t, e.dur, attack, .3, .7, rel); o[0] = fl.run(o[0]) * env; o[1] = fr.run(o[1]) * env; return o;
+    });
+  } else if (kind === 'square') {
+    let p = 0, q = .5; const dt = f / SR, fl = new Svf(); fl.set(cutoff, .7);
+    write(e.dur + rel, t => {
+      const y = (p < .5 ? 1 : -1) + blep(p, dt) - blep(q, dt); p += dt; if (p >= 1) p -= 1; q += dt; if (q >= 1) q -= 1;
+      return mono(fl.run(y) * .6 * adsr(t, e.dur, .003, .2, .6, rel));
+    });
+  } else if (kind === 'bass') {
+    const src = saws(1, 0, 0), fl = new Svf(), f2 = new Svf(); let p = 0;
+    write(e.dur + .08, (t, i) => {
+      src(); if (i % 16 === 0) { const c = cutoff * (.35 + 1.6 * e.vel * Math.exp(-t / .11)); fl.set(c, 1.3); f2.set(c * 1.4, .7); }
+      p += f / SR; const x = f2.run(fl.run(o[0] * 1.41)) * .75 + Math.sin(TAU * p) * .6; return mono(Math.tanh(x * 1.4) * .8 * adsr(t, e.dur, .004, .5, .75, .08));
+    });
+  } else if (kind === 'sub') {
+    write(e.dur + .1, t => mono(Math.tanh(Math.sin(TAU * f * t) * 1.5) * .8 * adsr(t, e.dur, .006, 1.2, .85, .1)));
+  } else if (kind === 'epiano') {
+    const dec = clamp(2.6 * (261 / f) ** .5, .5, 4), tr = rand() * TAU;
+    write(Math.min(e.dur + rel, dec * 3), t => {
+      const env = Math.exp(-t / dec) * adsr(t, e.dur, .002, 9, 1, rel);
+      const m = Math.sin(TAU * f * t) * (.35 + 1.5 * e.vel * Math.exp(-t / .35)), tine = Math.sin(TAU * f * 14 * t) * .22 * e.vel * Math.exp(-t / .045) * (f * 14 < SR * .4 ? 1 : 0);
+      const y = Math.sin(TAU * f * t + m + tine) * env * .8, a = .14 * Math.sin(TAU * 4.6 * t + tr); o[0] = y * (1 + a); o[1] = y * (1 - a); return o;
+    });
+  } else if (kind === 'piano') {
+    const ps = [], B = .0004 * (f / 261) ** 1.2; // a few stretched partials per string, highs die first
+    for (let k = 1; k <= 14; k++) { const fk = f * k * Math.sqrt(1 + B * k * k); if (fk > 15000) break; ps.push({ w: TAU * fk / SR, a: Math.abs(Math.sin(Math.PI * k * .121)) / k ** (1.55 - .45 * e.vel) * 2.4, d: clamp(3.6 * (261 / f) ** .55, .5, 7) / (1 + .32 * (k - 1)), p: rand() * TAU, s: (k % 2 ? 1 : -1) * .16 }); }
+    const nf = new Svf(); nf.set(1800, .8);
+    write(Math.min(e.dur + rel, 9), (t, i) => {
+      let l = 0, r = 0; for (const p of ps) { const y = p.a * (.75 * Math.exp(-t / p.d) + .25 * Math.exp(-t / (p.d * .22))) * Math.sin(p.w * i + p.p); l += y * (1 - p.s); r += y * (1 + p.s); }
+      const th = nf.run((rand() * 2 - 1) * Math.exp(-t / .012)) * .12 * e.vel, env = Math.min(1, t / .0015) * (t < e.dur ? 1 : Math.exp(-(t - e.dur) / (rel / 4)));
+      o[0] = (l * .5 + th) * env; o[1] = (r * .5 + th) * env; return o;
+    });
+  } else if (kind === 'organ') {
+    const h = [[.5, .5], [1, 1], [1.5, .35], [2, .6], [3, .4], [4, .25], [6, .1], [8, .1]].filter(x => x[0] * f < 16000);
+    write(e.dur + rel, t => {
+      let y = 0; for (const [k, a] of h) y += a * Math.sin(TAU * f * k * t + k); const a = .12 * Math.sin(TAU * 6.1 * t), en = adsr(t, e.dur, .006, 9, 1, rel) * .3; o[0] = y * (1 + a) * en; o[1] = y * (1 - a) * en; return o;
+    });
+  } else if (kind === 'pluck' || kind === 'guitar') {
+    const N = SR / f, len = Math.floor(N - .5), buf = new Float32Array(len), fl = new Svf(); fl.set(Math.min(cutoff * (.5 + .6 * e.vel), 16000), .7);
+    for (let i = 0; i < len; i++) buf[i] = fl.run(rand() * 2 - 1);
+    const pick = Math.max(1, Math.floor(len * .18)), ex = Float32Array.from(buf, (x, i) => x - buf[(i + pick) % len]); buf.set(ex);
+    let mx = 0, mean = 0; for (const x of buf) mean += x / len; for (let i = 0; i < len; i++) { buf[i] -= mean; mx = Math.max(mx, Math.abs(buf[i])); }
+    const fr = N - .5 - len, C = (1 - fr) / (1 + fr), dec = .001 ** (1 / (f * (kind === 'guitar' ? 3.2 : 1.8) * clamp((220 / f) ** .4, .4, 1.6)));
+    let p = 0, z = 0, ax = 0, ay = 0;
+    write(Math.min(e.dur + rel, 5), t => {
+      const x = buf[p], lp = .5 * (x + z); z = x; const y = C * lp + ax - C * ay; ax = lp; ay = y; buf[p] = y * dec; p = (p + 1) % len;
+      return mono(x / (mx || 1) * .8 * (t < e.dur ? 1 : Math.exp(-(t - e.dur) / (rel / 4))));
+    });
+  } else if (kind === 'bell') {
+    const ps = [[1, 1, 2.2], [2, .55, 1.5], [2.76, .4, 1.1], [5.4, .22, .5], [8.93, .1, .22]].filter(x => x[0] * f < 18000);
+    write(Math.min(e.dur + rel, 5), t => { let y = 0; for (const [k, a, d] of ps) y += a * Math.exp(-t / d) * Math.sin(TAU * f * k * t); return mono(y * .45 * Math.min(1, t / .001) * (t < e.dur ? 1 : Math.exp(-(t - e.dur) / (rel / 4)))); });
+  } else drumHit(kind, e, write, mono, rand);
+}
+function drumHit(kind, e, write, mono, rand) {
+  const nz = () => rand() * 2 - 1, f1 = new Svf(), f2 = new Svf();
+  if (kind === 'kick') { let p = 0; write(.5, t => { p += (47 + 150 * Math.exp(-t / .028) + 500 * Math.exp(-t / .004)) / SR; return mono(Math.tanh(Math.sin(TAU * p) * 1.7) * Math.exp(-t / .16) * Math.min(1, t / .0008) * 1.05); }); }
+  else if (kind === 'snare') { f1.set(1500, .7); f2.set(8500, .7); let p = 0; write(.32, t => { p += (180 + 90 * Math.exp(-t / .018)) / SR; f1.run(nz()); return mono(Math.tanh(Math.sin(TAU * p) * .75 * Math.exp(-t / .07) + f2.run(f1.hp) * .95 * Math.exp(-t / .075)) * 1.05); }); }
+  else if (kind === 'clap') { f1.set(1350, 1.4); write(.35, t => { const b = t < .03 ? Math.exp(-(t % .01) / .0035) : Math.exp(-(t - .03) / .075); f1.run(nz()); return mono(f1.bp * b * 1.7); }); }
+  else if (kind === 'hat' || kind === 'ohat' || kind === 'crash') {
+    const d = { hat: .032, ohat: .19, crash: .75 }[kind], fs = [205.3, 304.4, 369.6, 522.7, 540, 800].map(x => x * (kind === 'crash' ? 1.3 : 1.6)), ph = fs.map(() => rand()); f1.set(kind === 'crash' ? 4200 : 7800, .8);
+    write(d * 6, t => { let y = 0; for (let k = 0; k < 6; k++) { ph[k] = (ph[k] + fs[k] / SR) % 1; y += ph[k] < .5 ? 1 : -1; } f1.run(y / 6 * .55 + nz() * .75); return mono(f1.hp * Math.exp(-t / d) * Math.min(1, t / .0006)); });
+  } else if (kind === 'shaker') { f1.set(6200, 1); write(.12, t => { f1.run(nz()); return mono(f1.bp * 1.6 * Math.min(1, t / .014) * Math.exp(-t / .03)); }); }
+  else if (kind === 'rim') write(.09, t => mono((Math.sin(TAU * 1720 * t) * .7 + Math.sin(TAU * 510 * t) * .5 + nz() * .2 * Math.exp(-t / .002)) * Math.exp(-t / .014)));
+  else if (kind === 'tom') { let p = 0; write(.5, t => { p += (95 + 70 * Math.exp(-t / .05)) / SR; return mono(Math.sin(TAU * p) * Math.exp(-t / .15)); }); }
+}
+
+/* ---------- sound effects ---------- */
+// Each returns seconds and a function of (time, 0..1 progress, pitch ratio, noise)
+const sweep = () => new Svf();
+export const SFX = {
+  whoosh: { d: .7, about: 'air passing, for transitions', make: (p) => { const f = sweep(); return (t, u, n) => { f.set((250 + 3800 * Math.sin(Math.PI * u) ** 2) * p, 1.3); f.run(n()); return f.bp * 1.5 * Math.sin(Math.PI * u) ** 1.6; }; } },
+  swipe: { d: .22, about: 'short whoosh, for small moves', make: (p) => { const f = sweep(); return (t, u, n) => { f.set((900 + 5200 * u) * p, 1.1); f.run(n()); return f.bp * Math.sin(Math.PI * u) ** 1.3; }; } },
+  riser: { d: 2, about: 'tension up, ends on the hit', make: (p) => { const f = sweep(); let a = 0, b = 0; return (t, u, n) => { f.set((300 + 7000 * u * u) * p, 1.5); f.run(n()); a += 110 * p * 2 ** (u * 2) / SR; b += 110.9 * p * 2 ** (u * 2) / SR; return (f.bp * .8 + ((a % 1) + (b % 1) - 1) * .22) * u * u * Math.min(1, (1 - u) * 90); }; } },
+  impact: { d: 1.8, about: 'big low hit, for a logo or a title', make: (p) => { const f = sweep(); let a = 0; return (t, u, n) => { a += (36 + 90 * Math.exp(-t / .05)) * p / SR; f.set(200 + 5000 * Math.exp(-t / .06), .8); return Math.tanh(Math.sin(TAU * a) * 1.8 * Math.exp(-t / .5) + f.run(n()) * Math.exp(-t / .22)); }; } },
+  click: { d: .04, about: 'button or mouse click', make: (p) => (t, u, n) => (Math.sin(TAU * 2300 * p * t) * .7 + n() * .4) * Math.exp(-t / .004) },
+  tick: { d: .05, about: 'softer click, for counters and lists', make: (p) => t => Math.sin(TAU * 1300 * p * t) * Math.exp(-t / .008) * .8 },
+  pop: { d: .12, about: 'something appears', make: (p) => { let a = 0; return t => { a += (380 + 900 * Math.min(1, t / .04)) * p / SR; return Math.sin(TAU * a) * Math.exp(-t / .025); }; } },
+  key: { d: .07, about: 'one keyboard key', make: (p) => { const f = sweep(); f.set(2600 * p, 1.2); return (t, u, n) => { f.run(n()); return f.bp * 1.6 * (Math.exp(-t / .004) + .4 * Math.exp(-Math.abs(t - .03) / .003)) + Math.sin(TAU * 210 * p * t) * .3 * Math.exp(-t / .012); }; } },
+  success: { d: .9, about: 'two rising notes', make: (p) => t => [[0, 659.3], [.11, 987.8]].reduce((s, [a, f]) => t < a ? s : s + (Math.sin(TAU * f * p * (t - a)) + .3 * Math.sin(TAU * 2 * f * p * (t - a))) * Math.exp(-(t - a) / .2) * .5, 0) },
+  error: { d: .4, about: 'two low buzzes', make: (p) => t => (t % .17 < .11 && t < .3 ? Math.tanh(3 * Math.sin(TAU * 155 * p * t)) * .5 : 0) * Math.min(1, (t % .17) / .004) * Math.min(1, Math.max(0, .11 - (t % .17)) / .01) },
+  coin: { d: .5, about: 'game pickup', make: (p) => { let a = 0; return t => { a += (t < .07 ? 987.8 : 1318.5) * p / SR; return (a % 1 < .5 ? .5 : -.5) * Math.exp(-Math.max(0, t - .07) / .12); }; } },
+  jump: { d: .22, about: 'game jump', make: (p) => { let a = 0; return (t, u) => { a += (190 + 520 * u) * p / SR; return (a % 1 < .5 ? .5 : -.5) * (1 - u); }; } },
+  laser: { d: .3, about: 'game shot', make: (p) => { let a = 0; return t => { a += (170 + 1900 * Math.exp(-t / .06)) * p / SR; return (2 * (a % 1) - 1) * .6 * Math.exp(-t / .09); }; } },
+  explosion: { d: 1.4, about: 'noise blast', make: (p) => { const f = sweep(); return (t, u, n) => { f.set((90 + 2600 * Math.exp(-t / .22)) * p, .9); return Math.tanh(f.run(n()) * 3.2) * Math.exp(-t / .4); }; } },
+  glitch: { d: .35, about: 'digital stutter', make: (p) => { let h = 0, c = 0, f = 400; return (t, u, n) => { if (c-- <= 0) { c = 500 + Math.abs(n()) * 1900; f = 120 + Math.abs(n()) * 3200; h = Math.abs(n()) > .3 ? 1 : 0; } return h * Math.sign(Math.sin(TAU * f * p * t)) * .5; }; } },
+  shimmer: { d: 1.6, about: 'sparkle, for a reveal', make: (p) => t => [0, 4, 7, 12, 16, 19].reduce((s, k, i) => { const a = i * .06; return t < a ? s : s + Math.sin(TAU * 1046.5 * p * 2 ** (k / 12) * (t - a)) * Math.exp(-(t - a) / .35) * .22; }, 0) },
+};
+const LEAD = { riser: 1, whoosh: .5, swipe: .5 }; // how much of the effect plays before its cue
+function renderCue(c, L, R, seed) {
+  const s = SFX[c.name], d = s.d * c.len, fn = s.make(2 ** (c.pitch / 12)), r = rng(hash(c.name) + seed), n = () => r() * 2 - 1;
+  const i0 = Math.max(0, Math.round((c.t - d * (LEAD[c.name] || 0)) * SR)), N = Math.floor(d * SR), g = db(c.gain - 9), a = (c.pan + 1) * Math.PI / 4;
+  for (let i = 0; i < N && i0 + i < L.length; i++) { const y = fn(i / SR / c.len, i / N, n) * g * fadeEnd(i, N) * Math.min(1, i / 24); L[i0 + i] += y * Math.cos(a) * Math.SQRT2; R[i0 + i] += y * Math.sin(a) * Math.SQRT2; }
+}
+
+/* ---------- effects and mix ---------- */
+function reverb(inL, inR) {
+  const S = SR / 44100, mk = (x, k) => ({ b: new Float32Array(Math.round((x + k) * S)), i: 0, z: 0 }), N = inL.length, oL = new Float32Array(N), oR = new Float32Array(N);
+  const cs = [0, 23].map(k => [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617].map(x => mk(x, k))), as = [0, 23].map(k => [556, 441, 341, 225].map(x => mk(x, k)));
+  const pre = Math.round(.018 * SR), hp = [new Svf(), new Svf()]; hp.forEach(h => h.set(220, .7));
+  for (let n = 0; n < N; n++) {
+    const x = n >= pre ? (inL[n - pre] + inR[n - pre]) * .5 : 0;
+    for (let c = 0; c < 2; c++) {
+      let y = 0;
+      for (const q of cs[c]) { const v = q.b[q.i]; q.z = v * .72 + q.z * .28; q.b[q.i] = x + q.z * .86; if (++q.i === q.b.length) q.i = 0; y += v; }
+      for (const q of as[c]) { const v = q.b[q.i]; q.b[q.i] = y + v * .5; y = v - y; if (++q.i === q.b.length) q.i = 0; }
+      hp[c].run(y * .13); (c ? oR : oL)[n] = hp[c].hp;
+    }
+  }
+  return [oL, oR];
+}
+function pingpong(L, R, time) {
+  const d = Math.max(1, Math.round(time * SR)), N = L.length, oL = new Float32Array(N), oR = new Float32Array(N), f = [new Svf(), new Svf()]; f.forEach(x => x.set(3200, .6));
+  for (let n = d; n < N; n++) { oL[n] = f[0].run((L[n - d] + R[n - d]) * .5 + oR[n - d] * .42); oR[n] = f[1].run(oL[n - d] * .85); }
+  return [oL, oR];
+}
+const biquad = (x, b0, b1, b2, a1, a2) => { const y = new Float64Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < x.length; i++) { const v = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; } return y; };
+export function lufs(L, R) { // ITU-R BS.1770-4 integrated loudness at 48 kHz
+  const k = c => biquad(biquad(c, 1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, .73248077421585), 1, -2, 1, -1.99004745483398, .99007225036621);
+  const a = k(L), b = k(R), H = 4800, sums = [];
+  for (let i = 0; i + H <= a.length; i += H) { let s = 0; for (let j = i; j < i + H; j++) s += a[j] * a[j] + b[j] * b[j]; sums.push(s / H); }
+  const blocks = []; if (sums.length < 4) blocks.push(sums.reduce((x, y) => x + y, 0) / (sums.length || 1));
+  for (let i = 0; i + 4 <= sums.length; i++) blocks.push((sums[i] + sums[i + 1] + sums[i + 2] + sums[i + 3]) / 4);
+  const l = p => -.691 + 10 * Math.log10(p + 1e-20), mean = q => q.reduce((x, y) => x + y, 0) / (q.length || 1);
+  const g1 = blocks.filter(p => l(p) > -70); if (!g1.length) return -70;
+  const th = l(mean(g1)) - 10; return l(mean(g1.filter(p => l(p) > th)));
+}
+function limit(L, R, ceil) { // look-ahead limiter: gain is ready before the peak arrives
+  const la = Math.round(.004 * SR), N = L.length, g = new Float32Array(N + la).fill(1); let most = 1;
+  for (let i = 0; i < N; i++) { const p = Math.max(Math.abs(L[i]), Math.abs(R[i])); if (p > ceil) g[i] = ceil / p; }
+  const q = []; const m = new Float32Array(N); // sliding minimum over the look-ahead window
+  for (let i = 0; i < N + la; i++) { while (q.length && g[q[q.length - 1]] >= g[i]) q.pop(); q.push(i); while (q[0] < i - 2 * la) q.shift(); if (i >= la) m[i - la] = g[q[0]]; }
+  let e = 1; const rel = Math.exp(-1 / (.09 * SR)), box = new Float32Array(la).fill(1); let s = la, bi = 0;
+  for (let i = 0; i < N; i++) { e = m[i] < e ? m[i] : m[i] + (e - m[i]) * rel; s += e - box[bi]; box[bi] = e; bi = (bi + 1) % la; const k = Math.min(s / la, g[i]); most = Math.min(most, k); L[i] *= k; R[i] *= k; }
+  return -toDb(most);
+}
+const rms = (L, R) => { let s = 0; for (let i = 0; i < L.length; i++) s += L[i] * L[i] + R[i] * R[i]; return Math.sqrt(s / (2 * L.length || 1)); };
+
+export function render(text, opt = {}) {
+  const song = typeof text === 'string' ? parse(text) : text, sch = schedule(song);
+  const cueEnd = Math.max(0, ...song.cues.map(c => c.t + SFX[c.name].d * c.len * (1 - (LEAD[c.name] || 0))));
+  const dur = song.length ?? Math.max(sch.end ? sch.end + 2.5 : 0, cueEnd + .3), N = Math.ceil(dur * SR);
+  const mL = new Float32Array(N), mR = new Float32Array(N), rL = new Float32Array(N), rR = new Float32Array(N), dL = new Float32Array(N), dR = new Float32Array(N);
+  const duck = new Float32Array(N);
+  for (const [v, evs] of Object.entries(sch.tracks)) if (song.voices[v].kind === 'kick') for (const e of evs) { const a = Math.round(e.t * SR); for (let i = 0; i < SR * .3 && a + i < N; i++) duck[a + i] = Math.max(duck[a + i], Math.exp(-i / SR / .09) * Math.min(1, i / 120) * e.vel); }
+  const secGain = new Float32Array(N).fill(1);
+  for (const m of sch.marks) { const a = Math.round(m.t * SR), n = Math.round(m.dur * SR), last = m === sch.marks[sch.marks.length - 1]; for (let i = 0; a + i < N && (i < n || last); i++) secGain[a + i] = db(m.gain) * (m.fade === 'in' ? Math.min(1, i / n) : m.fade === 'out' ? Math.max(0, 1 - i / n) ** 1.5 : 1); }
+  const stems = {}, info = {};
+  for (const [name, evs] of Object.entries(sch.tracks)) {
+    const v = song.voices[name], L = new Float32Array(N), R = new Float32Array(N), rand = rng(hash(name) + song.seed);
+    for (const e of evs) { if (e.t >= dur) continue; const j = (rand() - .5) * (DRUMS.has(v.kind) ? .003 : .008); synthNote(v, { ...e, t: Math.max(0, e.t + j), vel: clamp(e.vel * (1 + (rand() - .5) * .12), 0, 1) }, L, R, rand); }
+    const g = db(v.gain), a = (v.pan + 1) * Math.PI / 4, gl = Math.cos(a) * Math.SQRT2 * g, gr = Math.sin(a) * Math.SQRT2 * g;
+    for (let i = 0; i < N; i++) { const k = secGain[i] * (1 - v.duck * duck[i]); L[i] *= gl * k; R[i] *= gr * k; mL[i] += L[i]; mR[i] += R[i]; rL[i] += L[i] * v.reverb; rR[i] += R[i] * v.reverb; dL[i] += L[i] * v.delay; dR[i] += R[i] * v.delay; }
+    info[name] = { notes: evs.length, level: rms(L, R), low: Math.min(...evs.map(e => e.midi)), high: Math.max(...evs.map(e => e.midi)), drum: DRUMS.has(v.kind), out: evs.filter(e => e.out).length };
+    if (opt.stems) stems[name] = [L, R];
+  }
+  if (song.cues.length) { const L = new Float32Array(N), R = new Float32Array(N); for (const [i, c] of song.cues.entries()) renderCue(c, L, R, song.seed + i); for (let i = 0; i < N; i++) { mL[i] += L[i]; mR[i] += R[i]; rL[i] += L[i] * .12; rR[i] += R[i] * .12; } if (opt.stems) stems.cues = [L, R]; info.cues = { notes: song.cues.length, level: rms(L, R), drum: true, out: 0 }; }
+  const [pL, pR] = pingpong(dL, dR, 60 / song.bpm * .75); for (let i = 0; i < N; i++) { mL[i] += pL[i]; mR[i] += pR[i]; rL[i] += pL[i] * .25; rR[i] += pR[i] * .25; }
+  const [vL, vR] = reverb(rL, rR); const hL = new Svf(), hR = new Svf(); hL.set(26, .7); hR.set(26, .7);
+  for (let i = 0; i < N; i++) { hL.run(mL[i] + vL[i]); hR.run(mR[i] + vR[i]); mL[i] = hL.hp; mR[i] = hR.hp; }
+  // loudness, then limiter, twice: limiting changes the loudness a little
+  let reduced = 0; const oL = Float32Array.from(mL), oR = Float32Array.from(mR); let gain = db(song.loudness - lufs(mL, mR));
+  for (let pass = 0; pass < 2; pass++) { for (let i = 0; i < N; i++) { mL[i] = oL[i] * gain; mR[i] = oR[i] * gain; } reduced = limit(mL, mR, db(-1.2)); gain *= db(clamp(song.loudness - lufs(mL, mR), -6, 3)); }
+  const tail = Math.min(N, Math.round(.02 * SR)); for (let i = 0; i < tail; i++) { mL[N - 1 - i] *= i / tail; mR[N - 1 - i] *= i / tail; }
+  return { L: mL, R: mR, song, sch, dur, stems, report: listen(mL, mR, song, sch, info, reduced, dur) };
+}
+
+/* ---------- ears ---------- */
+function bands(L, R) {
+  const e = { low: 0, mid: 0, high: 0 }, a = new Svf(), b = new Svf(); a.set(200, .7); b.set(3000, .7);
+  for (let i = 0; i < L.length; i++) { const x = (L[i] + R[i]) * .5; a.run(x); e.low += a.lp ** 2; b.run(a.hp); e.mid += b.lp ** 2; e.high += b.hp ** 2; }
+  const t = e.low + e.mid + e.high || 1; for (const k in e) e[k] = Math.round(e[k] / t * 1000) / 10; return e;
+}
+function listen(L, R, song, sch, info, reduced, dur) {
+  let peak = 0, lr = 0, ll = 0, rr = 0; for (let i = 0; i < L.length; i++) { peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i])); lr += L[i] * R[i]; ll += L[i] ** 2; rr += R[i] ** 2; }
+  const notes = [...sch.warnings], loud = lufs(L, R), b = bands(L, R), corr = lr / Math.sqrt(ll * rr || 1), tr = {};
+  const top = Math.max(...Object.values(info).map(x => x.level), 1e-9);
+  for (const [k, x] of Object.entries(info)) {
+    const rel = toDb(x.level / top); tr[k] = { notes: x.notes, level_db: +rel.toFixed(1), ...(x.drum ? {} : { range: `${midiName(x.low)}-${midiName(x.high)}` }) };
+    if (x.out) notes.push(`${k}: ${x.out} of ${x.notes} notes are outside ${NAMES[song.root]} ${song.scale} and the chord. Fine if you meant it`);
+    if (!x.drum && rel < -30) notes.push(`${k} is ${Math.round(-rel)} dB under the loudest track, probably inaudible. Raise its gain`);
+  }
+  const pitched = Object.keys(info).filter(k => !info[k].drum);
+  if (pitched.length && b.low > 78) notes.push(`${b.low}% of the energy is under 200 Hz. Boomy on headphones, silent on phones. Lower bass, sub or kick`);
+  if (pitched.length && b.low < 6 && dur > 8) notes.push('almost nothing under 200 Hz. Add bass or sub if it should feel full');
+  if (b.high > 35) notes.push(`${b.high}% of the energy is over 3 kHz. May sound harsh. Lower hats or cutoff`);
+  if (pitched.length && b.high < 1 && dur > 8) notes.push(`only ${b.high}% of the energy is over 3 kHz, so it sounds dull. Raise hats or cutoff, unless you want it dark`);
+  if (reduced > 7) notes.push(`the limiter is cutting ${reduced.toFixed(1)} dB on peaks. Lower drums, or use loudness -16`);
+  if (corr < 0) notes.push('left and right cancel out: parts vanish on a phone speaker');
+  if (Math.abs(loud - song.loudness) > 1.5) notes.push(`loudness landed at ${loud.toFixed(1)}, target was ${song.loudness}`);
+  if (sch.marks.length > 3 && new Set(sch.marks.map(m => m.name)).size === 1) notes.push('the same section plays the whole time. Add a second one so it goes somewhere');
+  return { title: song.title, seconds: +dur.toFixed(2), bpm: song.bpm, key: `${NAMES[song.root]} ${song.scale}`, loudness_lufs: +loud.toFixed(1), peak_db: +toDb(peak).toFixed(1), balance_percent: b, sections: sch.marks.map(m => `${m.name}@${+m.t.toFixed(2)}s`), tracks: tr, check: notes };
+}
+export function formatReport(r) {
+  const w = Math.max(...Object.keys(r.tracks).map(k => k.length), 4);
+  return [`${r.title}: ${r.seconds}s, ${r.bpm} bpm, ${r.key}`, `loudness ${r.loudness_lufs} LUFS, peak ${r.peak_db} dB, low/mid/high ${r.balance_percent.low}/${r.balance_percent.mid}/${r.balance_percent.high}%`,
+    r.sections.length ? `sections ${r.sections.join(' ')}` : '', ...Object.entries(r.tracks).map(([k, t]) => `  ${k.padEnd(w)} ${String(t.notes).padStart(4)} notes ${String(t.level_db).padStart(6)} dB ${t.range || ''}`.trimEnd()),
+    ...(r.check.length ? ['check:', ...r.check.map(x => `  - ${x}`)] : ['check: nothing stands out'])].filter(Boolean).join('\n');
+}
+
+/* ---------- files ---------- */
+export function wav(L, R) {
+  const n = L.length, b = new ArrayBuffer(44 + n * 4), v = new DataView(b), s = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0))), r = rng(7);
+  s(0, 'RIFF'); v.setUint32(4, 36 + n * 4, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, SR, true); v.setUint32(28, SR * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, n * 4, true);
+  const q = x => clamp(Math.round(x * 32767 + r() - r()), -32768, 32767); // dithered
+  for (let i = 0; i < n; i++) { v.setInt16(44 + i * 4, q(L[i]), true); v.setInt16(46 + i * 4, q(R[i]), true); }
+  return new Uint8Array(b);
+}
+export function midi(song, sch) {
+  const PPQ = 480, bt = 60 / song.bpm, vlq = n => { const o = [n & 127]; while (n >>= 7) o.unshift((n & 127) | 128); return o; }, str = s => [...new TextEncoder().encode(s)];
+  const chunk = (id, d) => [...str(id), d.length >>> 24, (d.length >> 16) & 255, (d.length >> 8) & 255, d.length & 255, ...d], us = Math.round(6e7 / song.bpm);
+  const GM = { kick: 36, snare: 38, clap: 39, hat: 42, ohat: 46, shaker: 70, rim: 37, tom: 45, crash: 49 }, PR = { bass: 38, sub: 39, pad: 89, strings: 48, epiano: 4, piano: 0, organ: 16, pluck: 46, guitar: 24, lead: 81, square: 80, bell: 14 };
+  const trk = [chunk('MTrk', [0, 255, 81, 3, us >> 16, (us >> 8) & 255, us & 255, 0, 255, 47, 0])]; let ch = 0;
+  for (const [name, evs] of Object.entries(sch.tracks)) {
+    const k = song.voices[name].kind, dr = k in GM, c = dr ? 9 : (ch === 9 ? ++ch : ch); if (!dr) ch = (ch + 1) % 16;
+    const nm = str(name), d = [0, 255, 3, ...vlq(nm.length), ...nm, ...(dr ? [] : [0, 0xc0 | c, PR[k]])], q = [];
+    for (const e of evs) { const m = dr ? GM[k] : e.midi, t = Math.round(e.t / bt * PPQ); q.push([t, 1, m, Math.round(e.vel * 110)], [Math.max(t + 1, Math.round((e.t + e.dur) / bt * PPQ)), 0, m, 0]); }
+    q.sort((a, b) => a[0] - b[0] || a[1] - b[1]); let last = 0; for (const [t, on, m, v] of q) { d.push(...vlq(t - last), (on ? 0x90 : 0x80) | c, m, v); last = t; }
+    d.push(0, 255, 47, 0); trk.push(chunk('MTrk', d));
+  }
+  return Uint8Array.from([...str('MThd'), 0, 0, 0, 6, 0, 1, 0, trk.length, PPQ >> 8, PPQ & 255, ...trk.flat()]);
+}
+
+/* ---------- picture and video ---------- */
+const PALETTE = [[255, 107, 74], [255, 196, 61], [74, 201, 163], [89, 157, 255], [196, 120, 255], [255, 130, 178], [150, 214, 90], [120, 216, 232]];
+export function painter(out, W, H) {
+  const { sch, song, L, R } = out, names = Object.keys(sch.tracks), pit = names.filter(n => !DRUMS.has(song.voices[n].kind)), dr = names.filter(n => DRUMS.has(song.voices[n].kind));
+  const all = pit.flatMap(n => sch.tracks[n].map(e => e.midi)), lo = Math.min(...all, 60) - 2, hi = Math.max(...all, 61) + 2;
+  const win = 6, x0 = W * .3, pps = W / win, rowH = Math.max(5, Math.round(H * .028)), drumTop = H - Math.round(H * .06) - dr.length * rowH, top = Math.round(H * .08), nh = Math.max(3, (drumTop - top - H * .03) / (hi - lo));
+  const evs = names.flatMap(n => sch.tracks[n].map(e => ({ ...e, n, c: PALETTE[names.indexOf(n) % PALETTE.length], y: dr.includes(n) ? drumTop + dr.indexOf(n) * rowH : top + (hi - e.midi) * nh, h: dr.includes(n) ? rowH - 2 : nh - 1, d: dr.includes(n) ? .07 : e.dur }))).sort((a, b) => a.t - b.t);
+  return t => {
+    const px = new Uint8Array(W * H * 3);
+    for (let i = 0; i < px.length; i += 3) { px[i] = 17; px[i + 1] = 17; px[i + 2] = 24; }
+    const rect = (x, y, w, h, c, a) => { const x1 = Math.max(0, Math.round(x)), x2 = Math.min(W, Math.round(x + w)), y1 = Math.max(0, Math.round(y)), y2 = Math.min(H, Math.round(y + h)); for (let j = y1; j < y2; j++) for (let i = x1; i < x2; i++) { const o = (j * W + i) * 3; for (let k = 0; k < 3; k++) px[o + k] += (c[k] - px[o + k]) * a; } };
+    const bar = 60 / song.bpm * song.beats; for (let b = Math.floor((t - 2) / bar); b * bar < t + win; b++) rect(x0 + (b * bar - t) * pps, 0, 1, H, [255, 255, 255], .07);
+    for (const e of evs) {
+      const x = x0 + (e.t - t) * pps, w = Math.max(3, e.d * pps - 2); if (x > W || x + w < 0) continue;
+      const on = t >= e.t && t < e.t + Math.max(e.d, .12), age = t - e.t, glow = on ? Math.exp(-age * 3) : 0;
+      if (glow > .05) rect(x - 5, e.y - 5, w + 10, e.h + 10, e.c, glow * .35);
+      rect(x, e.y, w, e.h, on ? e.c.map(v => v + (255 - v) * .45 * glow) : e.c, on ? 1 : t > e.t ? .28 : .42 + .3 * e.vel);
+    }
+    rect(x0, 0, 2, H, [255, 255, 255], .5);
+    const step = 3, i0 = Math.floor(t * SR), y = H - H * .025; for (let x = 0; x < W; x += step) { let m = 0; const a = i0 + Math.floor(x * 1.2); for (let k = 0; k < 4 * step; k++) m = Math.max(m, Math.abs((L[a + k] || 0) + (R[a + k] || 0)) / 2); const h = Math.max(1, m * H * .045); rect(x, y - h / 2, step - 1, h, [255, 255, 255], .55); }
+    return px;
+  };
+}
+
+export const SPEC = `tunesmith ${VERSION}: write a text file, get finished audio.
+
+  title Night Drive
+  bpm 96
+  key A minor            // major minor dorian phrygian lydian mixolydian
+  swing .2               // 0 to .6, optional
+  voice hook = pluck reverb=.4 gain=-10     // your own track from a built-in sound
+
+  section verse 4        // name, bars. Options: gain=-3 fade=in fade=out
+    chords Am7 Fmaj7 C G // one per bar, repeats. "Am,F" is two in one bar
+    kick  x...x...x...x...      // 16 steps = 1 bar. x hit, X loud, o soft, . rest
+    hat   ..x...x...x...x.      // patterns repeat to fill the section
+    bass  root x..x..x...x.x...
+    keys  hold
+    hook  A4:1 C5:.5 E5:1.5 -:1 | D5:2 C5:2 | -:4 | -:4
+
+  play verse chorus versex2     // order of sections, put it after them
+
+DRUMS   ${[...DRUMS].join(' ')}
+SOUNDS  ${Object.keys(VOICES).filter(v => !DRUMS.has(v)).join(' ')}
+PARTS   hold = sustain the chords. stab x..x = short chords. arp up|down|updown|random 4|8|12|16
+        root x... = chord bass note. walk = walking bass
+NOTES   A4:1.5 = note:beats. -:1 rest. [A3 C4 E4]:2 together. A4! loud, A4? soft. | checks the bar
+CHORDS  ${Object.keys(CHORDS).filter(Boolean).join(' ')}, and slash chords such as C/E
+VOICE   gain= dB, pan= -1..1, reverb= delay= duck= 0..1, cutoff= Hz, attack= release= seconds
+GLOBAL  beats 3 (waltz), loudness -14 (LUFS), length 15 (cut to seconds), seed 1
+CUES    cue 2.4 whoosh gain=-3 pitch=5 len=1.5 pan=-.5     // sound effect at 2.4 seconds
+        ${Object.keys(SFX).join(' ')}. riser ends on its cue, whoosh and swipe peak on it
+
+COMMANDS
+  tunesmith song.tune -o song.wav     also .mp3 .m4a .ogg .flac .mp4 (need ffmpeg), .mid
+  tunesmith song.tune                 report only. Add --json for data
+  tunesmith song.tune --stems dir     one file per track
+  tunesmith sfx whoosh -o whoosh.wav  one sound effect. pitch=3 len=2 also work
+  tunesmith spec                      this page
+
+CRAFT   Leave space: 4 to 6 tracks. Give the melody rests and repeat a short idea with one change.
+        Change something every 4 or 8 bars. Put the hook where the bass is simple.
+        Read "check" in the report, fix it, render again.`;
+
+/* ---------- command line ---------- */
+async function main(argv) {
+  const fs = await import('node:fs'), path = await import('node:path'), { spawn } = await import('node:child_process');
+  const args = [...argv], flag = (f, val) => { const i = args.indexOf(f); if (i < 0) return null; const r = args.splice(i, val ? 2 : 1); if (val && r[1] === undefined) throw new Error(`${f} needs a value`); return val ? r[1] : true; };
+  const outF = flag('-o', true), json = flag('--json'), stemDir = flag('--stems', true), size = flag('--size', true) || '1280x720';
+  if (flag('--version')) return console.log(VERSION);
+  if (!args.length || ['spec', 'help', '--help', '-h'].includes(args[0])) return console.log(SPEC);
+  const bad = args.find(a => a.startsWith('--')); if (bad) throw new Error(`unknown option ${bad}. Run "tunesmith spec"`);
+  let text;
+  if (args[0] === 'sfx') { if (!args[1]) return console.log(Object.entries(SFX).map(([k, s]) => `${k.padEnd(10)} ${s.about}`).join('\n')); const opts = args.slice(2), len = +(opts.find(x => x.startsWith('len='))?.slice(4) || 1); text = `title ${args[1]}\nloudness -16\ncue ${(SFX[args[1]]?.d || 0) * len * (LEAD[args[1]] || 0)} ${args.slice(1).join(' ')}`; }
+  else text = args[0] === '-' ? fs.readFileSync(0, 'utf8') : fs.readFileSync(args[0], 'utf8');
+  const out = render(text, { stems: !!stemDir });
+  const ff = (a, feed) => new Promise((ok, no) => { const p = spawn('ffmpeg', ['-v', 'error', '-y', ...a], { stdio: ['pipe', 'inherit', 'inherit'] }); p.on('error', () => no(new Error('this format needs ffmpeg. Install it, or use -o song.wav'))); p.on('close', c => (c ? no(new Error('ffmpeg failed')) : ok())); p.stdin.on('error', () => {}); feed(p.stdin); });
+  if (stemDir) { fs.mkdirSync(stemDir, { recursive: true }); for (const [k, [l, r]] of Object.entries(out.stems)) fs.writeFileSync(path.join(stemDir, `${k}.wav`), wav(l, r)); }
+  if (outF) {
+    const ext = path.extname(outF).toLowerCase(), data = () => wav(out.L, out.R);
+    if (ext === '.wav') fs.writeFileSync(outF, data());
+    else if (ext === '.mid') fs.writeFileSync(outF, midi(out.song, out.sch));
+    else if (['.mp3', '.m4a', '.ogg', '.flac'].includes(ext)) await ff(['-i', 'pipe:0', ...(ext === '.flac' ? [] : ['-b:a', '224k']), outF], s => s.end(data()));
+    else if (ext === '.mp4') {
+      const [W, H] = size.split('x').map(Number); if (!(W > 63 && H > 63 && W % 2 === 0 && H % 2 === 0)) throw new Error('--size needs even numbers, for example 1080x1920');
+      const os = await import('node:os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tunesmith-')), tmp = path.join(dir, 'a.wav'), paint = painter(out, W, H), fps = 30, n = Math.ceil(out.dur * fps);
+      fs.writeFileSync(tmp, data());
+      try { await ff(['-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-r', String(fps), '-i', 'pipe:0', '-i', tmp, '-c:v', 'libx264', '-preset', 'fast', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '224k', '-shortest', '-movflags', '+faststart', outF], async s => { let wake = () => {}; s.on('drain', () => wake()); s.on('close', () => wake()); for (let i = 0; i < n && !s.destroyed; i++) if (!s.write(paint(i / fps)) && !s.destroyed) await new Promise(r => { wake = r; }); s.end(); }); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    } else throw new Error(`cannot write "${ext || outF}". Use .wav .mp3 .m4a .ogg .flac .mid or .mp4`);
+  }
+  console.log(json ? JSON.stringify(out.report, null, 2) : formatReport(out.report) + (outF ? `\nwrote ${outF}` : ''));
+}
+if (typeof process !== 'undefined' && process.argv?.[1]) {
+  const { realpathSync } = await import('node:fs'), { fileURLToPath } = await import('node:url');
+  let me = false; try { me = realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { /* imported from elsewhere */ }
+  if (me) main(process.argv.slice(2)).catch(e => { console.error(`tunesmith: ${e.message}`); process.exit(1); });
+}

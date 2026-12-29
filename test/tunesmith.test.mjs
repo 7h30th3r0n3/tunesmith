@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { render, parse, schedule, midi, wav, lufs, noteToMidi, parseChord, VOICES, SFX, SR, SPEC, TuneError } from '../tunesmith.mjs';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const one = body => `bpm 120\nkey C major\nsection a 2\n${body}\nplay a`;
+const fails = (text, re) => assert.throws(() => render(text), e => e instanceof TuneError && re.test(e.message));
+
+test('notes and chords', () => {
+  assert.equal(noteToMidi('A4'), 69); assert.equal(noteToMidi('Bb3'), 58); assert.equal(noteToMidi('H2'), null);
+  assert.deepEqual(parseChord('C/E').bass, 4); assert.equal(parseChord('Cwat'), null);
+});
+test('timing: a note lands on its beat', () => {
+  const s = schedule(parse(one('lead -:1 C5:1 -:2 | -:4')));
+  assert.equal(s.tracks.lead[0].t, .5); assert.equal(s.tracks.lead[0].midi, 72);
+});
+test('swing delays the off sixteenth only', () => {
+  const s = schedule(parse('bpm 60\nswing .5\nsection a 1\nhat xx..............'));
+  assert.deepEqual(s.tracks.hat.map(e => e.t), [0, .375]);
+});
+test('A4 really is 440 Hz', () => {
+  const { stems } = render(one('piano A4:4'), { stems: true }), x = stems.piano[0];
+  const power = f => { let a = 0, b = 0; for (let i = 0; i < SR; i++) { a += x[i] * Math.cos(2 * Math.PI * f * i / SR); b += x[i] * Math.sin(2 * Math.PI * f * i / SR); } return a * a + b * b; };
+  assert.ok(power(440) > 20 * power(415.3)); assert.ok(power(440) > 20 * power(466.2));
+});
+test('loudness meter: a 997 Hz sine at -23 dBFS stereo reads -23 LUFS', () => {
+  const x = Float32Array.from({ length: SR * 5 }, (_, i) => 10 ** (-23 / 20) * Math.sin(2 * Math.PI * 997 * i / SR));
+  assert.ok(Math.abs(lufs(x, x) + 23) < .1);
+});
+test('same text, same bytes. Another seed, other bytes', () => {
+  const t = one('piano C4:1 E4:1 G4:2'), a = render(t), b = render(t), c = render(`seed 2\n${t}`);
+  assert.deepEqual(wav(a.L, a.R), wav(b.L, b.R)); assert.notDeepEqual(wav(a.L, a.R), wav(c.L, c.R));
+});
+test('every sound is finite and audible', () => {
+  for (const v of Object.keys(VOICES)) {
+    const drum = ['kick', 'snare', 'clap', 'hat', 'ohat', 'shaker', 'rim', 'tom', 'crash'].includes(v), o = render(one(`${v} ${drum ? 'x...' : 'C3:4'}`));
+    assert.ok(o.L.every(Number.isFinite), v); assert.ok(o.report.loudness_lufs > -20, v);
+  }
+  for (const s of Object.keys(SFX)) { const o = render(`cue 2 ${s}`); assert.ok(o.L.every(Number.isFinite), s); assert.ok(o.report.peak_db > -30, s); }
+});
+test('a riser ends at its cue time', () => {
+  const { L } = render('length 4\ncue 3 riser'), e = (a, b) => { let s = 0; for (let i = a * SR; i < b * SR; i++) s += L[i] ** 2; return s; };
+  assert.ok(e(2, 3) > 20 * e(3.2, 4)); assert.ok(e(0, .9) < 1e-3);
+});
+test('errors give the line and the fix', () => {
+  fails('section a 1\nkik x...', /line 2: "kik".*\n.*did you mean "kick"/s);
+  fails(one('hold C'), /not a voice/); fails(one('keys hold'), /has none\n.*chords/s);
+  fails(one('lead C5:1 D5:1 E5:1 | C5:4'), /has 3 beats, not 4/); fails(one('lead C5:12'), /12 beats, but section "a" is 8/);
+  fails(one('chords Cwat'), /unknown chord/); fails(one('kick x..y'), /bad rhythm/); fails('key H minor', /unknown key/);
+  fails('bpm fast', /bpm must be a number/); fails('', /nothing to play/); fails('cue 1 wosh', /whoosh/); fails('voice kick = lead', /built-in/);
+  fails('voice x = lead gain=', /gain must be/); fails('play a', /no section/);
+});
+test('the report hears problems', () => {
+  const has = (t, re) => assert.ok(render(t).report.check.some(x => re.test(x)), String(re));
+  has(one('lead F#5:4'), /outside C major/); has(one('sub C1:4\nbell gainless').replace('bell gainless', 'kick x...'), /under 200 Hz/);
+  has(`voice quiet = bell gain=-60\n${one('piano C4:4\nquiet C6:4')}`, /inaudible/);
+});
+test('every example hits its loudness, never clips and has a clean report', () => {
+  for (const f of readdirSync(join(root, 'examples')).filter(f => f.endsWith('.tune'))) {
+    const o = render(readFileSync(join(root, 'examples', f), 'utf8')), r = o.report;
+    assert.ok(Math.abs(r.loudness_lufs + 14) < 1, `${f} ${r.loudness_lufs}`); assert.ok(r.peak_db <= -1, `${f} ${r.peak_db}`); assert.deepEqual(r.check, [], f);
+  }
+});
+test('the song in the spec works', () => {
+  const t = SPEC.split('\n').slice(2).join('\n').split('\nDRUMS')[0].replace('play verse chorus versex2', 'play versex2').replace(/^ {2}/gm, '');
+  assert.equal(render(t).sch.marks.length, 2);
+});
+test('midi file is well formed', () => {
+  const song = parse(one('lead C5:1 D5:1 -:2\nkick x...')), m = midi(song, schedule(song)), v = new DataView(m.buffer); let p = 14, n = 0;
+  while (p < m.length) { assert.equal(String.fromCharCode(...m.slice(p, p + 4)), 'MTrk'); p += 8 + v.getUint32(p + 4); n++; }
+  assert.equal(p, m.length); assert.equal(n, v.getUint16(10));
+});
+test('command line', () => {
+  const d = mkdtempSync(join(tmpdir(), 'tune-')), cli = join(root, 'tunesmith.mjs'), run = (...a) => execFileSync('node', [cli, ...a], { encoding: 'utf8' });
+  try {
+    const out = join(d, 'w.wav'); assert.match(run('sfx', 'riser', 'len=.5', '-o', out), /wrote/); assert.equal(readFileSync(out).toString('latin1', 0, 4), 'RIFF');
+    assert.equal(JSON.parse(run('sfx', 'pop', '--json')).title, 'pop'); assert.match(run('spec'), /DRUMS/);
+    const bad = spawnSync('node', [cli, 'sfx', 'nope'], { encoding: 'utf8' }); assert.equal(bad.status, 1); assert.match(bad.stderr, /unknown sound effect/); assert.doesNotMatch(bad.stderr, /at .*mjs/);
+    if (spawnSync('ffmpeg', ['-version']).status === 0) { const v = join(d, 'v.mp4'); run('sfx', 'success', '-o', v, '--size', '320x180'); assert.ok(existsSync(v)); }
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});

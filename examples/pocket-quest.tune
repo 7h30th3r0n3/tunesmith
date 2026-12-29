@@ -1,0 +1,27 @@
+title Pocket Quest
+bpm 150
+key C major
+voice kick gain=-8
+voice hero = square
+voice echo = square gain=-24 pan=.4
+voice low = bass cutoff=2200
+
+section a 8
+  chords C G/B Am F
+  kick  x...x...x...x...
+  snare ....x.......x.x.
+  hat   x.x.x.x.x.x.x.x.
+  low   root x.x.x.x.x.x.x.x.
+  echo  arp up 16
+  hero  E5:.5 G5:.5 C6:1 B5:.5 G5:.5 E5:1 | D5:.5 G5:.5 B5:1 A5:.5 G5:.5 D5:1 | C5:.5 E5:.5 A5:1 G5:.5 E5:.5 C5:1 | F5:1 A5:1 G5:2
+
+section b 8
+  chords F G Em Am F G C C
+  kick  x.....x.x.....x.
+  snare ....x.......x...
+  hat   x.x.x.x.x.x.x.x.
+  low   root x..x..x.x..x..x.
+  echo  arp updown 16
+  hero  A5:1.5 C6:.5 A5:1 F5:1 | B5:1.5 D6:.5 B5:1 G5:1 | G5:1 B5:1 E6:2 | C6:1 B5:.5 A5:.5 E5:2 | A5:1 F5:1 C6:2 | B5:1 G5:1 D6:2 | C6:.5 G5:.5 E5:.5 G5:.5 C6:2 | C6:1 -:3
+
+play a a b a

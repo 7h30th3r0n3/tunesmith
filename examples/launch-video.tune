@@ -1,0 +1,38 @@
+// A 15 second bed for a product video, with sounds on the cuts
+title Launch Video
+bpm 120
+key E minor
+length 15
+voice spark = pluck pan=.25
+
+section build 4
+  chords Em9 Cmaj7
+  pad   hold
+  spark arp updown 16
+  kick  x...x...x...x...
+
+section drop 3 gain=2
+  chords Em9 Cmaj7 D
+  kick  x...x...x...x...
+  clap  ....x.......x...
+  hat   ..x...x...x...x.
+  shaker xoxoxoxoxoxoxoxo
+  bass  root x.xx..x.x.xx..x.
+  pad   hold
+  spark arp updown 16
+  lead  B5:1.5 G5:.5 F#5:1 E5:1 | G5:1.5 E5:.5 D5:2 | F#5:1 A5:1 B5:2
+
+play build drop
+
+cue 0 impact gain=-6
+cue 2 swipe pan=-.5
+cue 4 swipe pan=.5
+cue 5 key
+cue 5.12 key pitch=1
+cue 5.27 key pitch=-1
+cue 5.38 key
+cue 6 click
+cue 8 riser gain=-4
+cue 8 impact
+cue 11 whoosh
+cue 14 shimmer

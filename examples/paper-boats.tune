@@ -1,0 +1,20 @@
+title Paper Boats
+bpm 104
+beats 3
+key G major
+voice left = piano center=48 pan=-.2 gain=-14
+voice bow = strings gain=-22
+
+section a 8
+  chords G Em C D G Bm C D
+  left   arp up 4
+  piano  D5:2 B4:1 | G4:2 A4:1 | C5:1.5 B4:.5 G4:1 | A4:3 | D5:2 G5:1 | F#5:2 D5:1 | E5:1.5 D5:.5 C5:1 | A4:3
+
+section b 8
+  chords Em C G D Em C D G
+  left   arp updown 8
+  bow    hold
+  bass   root x...........
+  piano  G5:2 F#5:1 | E5:2 C5:1 | D5:1 B4:1 G4:1 | A4:3 | G5:2 F#5:1 | E5:1 F#5:1 G5:1 | F#5:1.5 E5:.5 D5:1 | G5:3
+
+play a b a
