@@ -12,7 +12,7 @@ For a silent video, start with `tunesmith score video.mp4 --mood upbeat` (or cal
 For anything else:
 
 1. Run `tunesmith spec` once. It is the whole language on one page.
-   Prefer the recorded instruments (grand, upright, violins, cellos, horns, sax, upbass and the others) for anything exposed. Each is fetched once, 1 to 13 MB. Write dynamics (`p`, `mf`, `f`) into melodies.
+   Prefer the recorded instruments for anything exposed (grand, upright, violins, cellos, horns, sax, upbass, ebass, eguitar) and the recorded kit for drums (kitkick, kitsnare, kithat). For techno and drum and bass use reese or bass808, `punch .5` and `glue .5`. Each is fetched once, 1 to 13 MB. Write dynamics (`p`, `mf`, `f`) into melodies.
 2. Write a `.tune` file. Start with chords, bass and drums, then one melody.
 3. Render it: `tunesmith song.tune -o song.wav`.
 4. Read `check` in the report. You cannot hear the result, so this is your ear. Fix what it says and render again. Two or three rounds are normal.

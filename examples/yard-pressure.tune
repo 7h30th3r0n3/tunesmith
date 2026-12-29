@@ -1,0 +1,61 @@
+// Ragga jungle: a chopped break on a recorded drum kit, a sliding sub, a guitar skank, recorded horns and a dub siren
+title Yard Pressure
+bpm 168
+key G minor
+human .3
+glue .6
+punch .6
+space plate
+loudness -12
+voice sub2 = bass808 drive=.45 gain=-7 release=.1 duck=.6
+voice break = kitsnare tune=3 reverb=.08 gain=-8
+voice ghost = kitsnare tune=3 gain=-22
+voice kk = kitkick tune=2 gain=-7
+voice ride = kithat
+voice chop = eguitar gain=-14 delay=.2 reverb=.2
+voice skank = organ gain=-11 delay=.3 reverb=.25
+voice siren = lead cutoff=7000 attack=.02 release=.2 delay=.5 reverb=.35 gain=-9
+voice trumpet gain=-9
+voice trombone gain=-9
+
+section intro 8 lowpass=500>12000
+  chords Gm Gm F F
+  skank   stab ....x.......x...
+  upright stab ....x.......x...
+  ride    x.x.x.x.x.x.x.x.
+  break   ................ ................ ................ ............o.xX
+  siren   G5:.5 ~D6:.5 ~G5:.5 ~D6:.5 ~G5:2 | -:4 | -:4 | -:4
+
+section drop 16 gain=1
+  chords Gm Gm F F
+  kk      x.x.......xo.... x.x.......x.....
+  break   ....X.......X... ....X.........X.
+  ghost   .......x.x.....x .......x.x......
+  ride    x.o.x.o.x.o.x.o. x.o.x.o.x.o.x.3.
+  kitopen ..........x..... ..............x.
+  sub2    G1:1.5 -:.5 G1:.5 Bb1:.5 ~G1:1 | -:1 D2:.5 ~C2:.5 Bb1:1 G1:1 | F1:1.5 -:.5 F1:.5 A1:.5 ~F1:1 | -:1 C2:.5 ~Bb1:.5 A1:1 F1:1
+  skank   stab ....x.......x...
+  chop    stab ....x.......x.x.
+  trumpet  f -:4 | G4.:.5 G4.:.5 -:.5 Bb4.:.5 -:1 D5:1 | -:4 | F4.:.5 F4.:.5 -:.5 A4.:.5 -:1 C5:1
+  trombone f -:4 | G3.:.5 G3.:.5 -:.5 Bb3.:.5 -:1 D4:1 | -:4 | F3.:.5 F3.:.5 -:.5 A3.:.5 -:1 C4:1
+
+section break2 4 lowpass=10000>600
+  chords Gm F
+  skank   stab ....x.......x...
+  siren   G5:.5 ~D6:.5 ~G5:.5 ~D6:.5 ~G5:2 | -:4 | D6:.5 ~G5:.5 ~D6:.5 ~G5:.5 ~D6:2 | -:4
+  break   ................ ................ ................ x.x.3.3.6.6.X.XX
+
+section out 4 fade=out
+  chords Gm F
+  skank   stab ....x.......x...
+  upright stab ....x.......x...
+  ride    x.x.x.x.x.x.x.x.
+
+cue 5.714 laser gain=-12 pan=.4
+cue 11.429 riser gain=-5 len=3
+cue 11.429 impact gain=-3
+cue 40 riser gain=-4 len=3
+cue 40 impact gain=-2
+cue 40 explosion gain=-12
+
+play intro drop break2 drop out

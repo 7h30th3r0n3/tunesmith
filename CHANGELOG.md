@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0, 29 December 2026
+- A recorded drum kit (kick, snare, rimshot, side stick, hats, toms, ride, crash) with up to five loudness layers and four takes, an electric bass and an electric guitar, all public domain
+- `reese` bass, `wobble=` on filters, `punch` (parallel drum bus), staccato (`C5.`)
+- The mix: the kick ducks the lows of other tracks more than their highs, bass is kept in the middle, distortion no longer aliases, a soft clip sits before the limiter
+- Three new examples: drum and bass, ragga jungle, techno
+- `tunesmith score` uses the recorded kit and electric bass
+
 ## 0.4.0, 29 December 2026
 - 19 recorded instruments and 11 recorded drums from public domain libraries, fetched on first use
 - Playing rules from published research: phrase swells, accents, legato, measured swing, `ritard`. See [Research](wiki/Research.md)

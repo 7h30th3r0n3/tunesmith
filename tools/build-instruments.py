@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Builds the recorded instruments from two public domain (CC0) libraries by Versilian Studios:
-VSCO 2 CE (github.com/sgossner/VSCO-2-CE) and VCSL (github.com/sgossner/VCSL). Needs numpy and ffmpeg.
+"""Builds the recorded instruments from public domain (CC0) libraries. Versilian Studios: VSCO 2 CE and VCSL (github.com/sgossner).
+Karoryfer Samples: Big Rusty Drums, Growlybass and Emilyguitar (github.com/sfzinstruments). Needs numpy and ffmpeg.
+First save each file list: gh api "repos/OWNER/REPO/git/trees/HEAD?recursive=1" > CACHE_DIR/REPO.json
 Usage: build-instruments.py CACHE_DIR OUT_DIR [name ...]     only the start of each recording is downloaded
 """
 import sys, os, re, json, zlib, hashlib, subprocess, urllib.request, urllib.parse
@@ -8,6 +9,8 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 CACHE, OUT, ONLY = sys.argv[1], sys.argv[2], sys.argv[3:]
 V, C = 'VSCO-2-CE', 'VCSL'
+B, G, E = 'karoryfer.big-rusty-drums', 'karoryfer.growlybass', 'karoryfer.emilyguitar'
+OWNER = {V: 'sgossner', C: 'sgossner', B: 'sfzinstruments', G: 'sfzinstruments', E: 'sfzinstruments'}
 STR, BR, WW = 'Strings/', 'Brass/', 'Woodwinds/'
 # name: (rate, seconds, sustained?, [(articulation, library, folder, pattern, layers low to high)])  articulation 1 is used for short notes
 P = {
@@ -28,6 +31,8 @@ P = {
  'sax':       (32000, 3.5, 1, [(0, C, 'Aerophones/Reed Aerophones/Tenor Saxophone/Vibrato', r'Main_([A-G]#?\d)_(v)ar', 'v'), (1, C, 'Aerophones/Reed Aerophones/Tenor Saxophone/Staccato', r'Main_([A-G]#?\d)_vl(2)_', '2')]),
  'harp':      (32000, 3.5, 0, [(0, C, 'Chordophones/Composite Chordophones/Concert Harp', r'KSHarp_([A-G]#?\d)_(mf|f)\d', ('mf', 'f'))]),
  'vibes':     (32000, 4, 0, [(0, C, 'Idiophones/Struck Idiophones/Vibraphone/Soft Mallets', r'soft_([A-G]#?\d)_v(1|2)_', '12')]),
+ 'ebass':     (32000, 3, 0, [(0, G, 'sustain', r'^([a-g]b?\d)_(p|f|ff)_rr1$', ('p', 'f', 'ff')), (1, G, 'staccato', r'^([a-g]b?\d)_(s)taccato_rr[12]$', ('s',))]),
+ 'eguitar':   (32000, 2.5, 0, [(0, E, 'notes', r'^([a-g]b?\d)_(p|mf|f)_rr[12]$', ('p', 'mf', 'f'))]),
  'marimba':   (32000, 1.6, 0, [(0, C, 'Idiophones/Struck Idiophones/Marimba', r'Outrigger_([A-G]#?\d)_(soft|loud)_', ('soft', 'loud'))]),
 }
 S = 'Membranophones/Struck Membranophones/'; I = 'Idiophones/Struck Idiophones/'
@@ -40,18 +45,33 @@ D = { # drums: one file holds them all, with 2 or more takes per loudness
  'cajon': (.7, C, I + 'Cajon', r'Cajon_hit1_(mp|f)_rr[12]', ('mp', 'f')),
 }
 PC = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
-tree = {r: [f['path'] for f in json.load(open(f'{CACHE}/{r}.json'))['tree'] if f['path'].endswith('.wav')] for r in (V, C)}  # gh api repos/sgossner/NAME/git/trees/HEAD?recursive=1
+def midi_of(n): return PC[n[0].upper()] + ('#' in n) - (n[1:2] == 'b') + 12 * (int(n[-1]) + 1) # A#1, eb2
+# the drum kit: every hit is the close microphones and the overheads recorded together, mixed here. name: (seconds, folder, [(mic, level)], pattern, layers)
+K = {
+ 'kitkick': (.7, 'Samples/kick_24/kick', [('kick', 1), ('oh', .45)], r'^k_vl(2|5|8|11|14)_rr[1-4]$', ('2', '5', '8', '11', '14')),
+ 'kitsnare': (.9, 'Samples/snare_14/center', [('top', 1), ('btm', .5), ('oh', .6)], r'^sn_center_vl(1|3|5|7|10)_rr[1-4]$', ('1', '3', '5', '7', '10')),
+ 'kitrimshot': (.9, 'Samples/snare_14/rimshot', [('top', 1), ('btm', .5), ('oh', .6)], r'^sn_rims_vl(3|6)_rr[1-4]$', ('3', '6')),
+ 'kitstick': (.4, 'Samples/snare_14/sidestick', [('top', 1), ('oh', .6)], r'^sn_ss_vl(2|4)_rr[1-4]$', ('2', '4')),
+ 'kithat': (.3, 'Samples/hihat_14/tc', [('cl', 1), ('oh', .6)], r'^ht_tc_vl(2|4|6|8)_rr[1-4]$', ('2', '4', '6', '8')),
+ 'kitopen': (1.6, 'Samples/hihat_14/open', [('cl', 1), ('oh', .6)], r'^ht_open_vl(2|4|6)_rr[1-4]$', ('2', '4', '6')),
+ 'kitpedal': (.3, 'Samples/hihat_14/chik', [('cl', 1), ('oh', .6)], r'^ht_chik_vl(2|4)_rr[1-4]$', ('2', '4')),
+ 'kittom': (1.2, 'Samples/tom_14/center', [('cl', 1), ('oh', .6)], r'^t\d+_vl(2|4|6)_rr[1-4]$', ('2', '4', '6')),
+ 'kitfloor': (1.5, 'Samples/tom_18/center', [('cl', 1), ('oh', .6)], r'^t\d+_vl(3|5|8)_rr[1-4]$', ('3', '5', '8')),
+ 'kitride': (2.5, 'Samples/ride_22/rd', [('cl', .8), ('oh', 1)], r'^rd_vl(3|6|9)_rr[1-3]$', ('3', '6', '9')),
+ 'kitcrash': (3.5, 'Samples/crash_17/cr', [('cl', .7), ('oh', 1)], r'^cr_vl(3|5)_rr[1-2]$', ('3', '5')),
+}
+tree = {r: [f['path'] for f in json.load(open(f'{CACHE}/{r}.json'))['tree'] if f['path'].lower().endswith(('.wav', '.flac'))] for r in OWNER if os.path.exists(f'{CACHE}/{r}.json')}
 def find(lib, folder, pat):
     out = []
     for p in tree[lib]:
         if os.path.dirname(p) == folder:
-            m = re.search(pat, os.path.basename(p)[:-4])
+            m = re.search(pat, os.path.splitext(os.path.basename(p))[0])
             if m: out.append((p, *m.groups()))
     return out
 def fetch(lib, path, secs):
     f = next((g for s in (secs, 5.5, 4.5) if os.path.exists(g := f'{CACHE}/{hashlib.md5((lib + path + str(s)).encode()).hexdigest()}.wav')), f'{CACHE}/{hashlib.md5((lib + path + str(secs)).encode()).hexdigest()}.wav')
     if not os.path.exists(f):
-        q = urllib.request.Request(f'https://raw.githubusercontent.com/sgossner/{lib}/HEAD/{urllib.parse.quote(path)}', headers={'Range': f'bytes=0-{int((secs + 1.2) * 48000 * 6)}'})
+        q = urllib.request.Request(f'https://raw.githubusercontent.com/{OWNER[lib]}/{lib}/HEAD/{urllib.parse.quote(path)}', headers={} if path.endswith('.flac') else {'Range': f'bytes=0-{int((secs + 1.2) * 48000 * 6)}'})
         for k in range(4):
             try: d = urllib.request.urlopen(q, timeout=40).read(); break
             except Exception:
@@ -105,12 +125,12 @@ def build(name):
     for art, lib, folder, pat, layers in arts:
         got = {}
         for p, nn, layer in find(lib, folder, pat): got.setdefault((nn, layer), []).append(p)
-        named = sorted({PC[k[0][0]] + ('#' in k[0]) + 12 * (int(k[0][-1]) + 1): k[0] for k in got}.items()); keep, last = set(), -99
+        named = sorted({midi_of(k[0]): k[0] for k in got}.items()); keep, last = set(), -99
         for m, nn in named:
             if m - last >= (4 if name == 'grand' else 3): keep.add(nn); last = m
         for (nn, layer), ps in sorted(got.items()):
             if nn not in keep: continue
-            m = PC[nn[0]] + ('#' in nn) + 12 * (int(nn[-1]) + 1)
+            m = midi_of(nn)
             for p in ps[:2]:
                 x = trim(load(fetch(lib, p, secs if not art else .8), rate), rate, secs if not art else .8); conf, f0, o = pitch(x, rate, m); z = {'m': round(float(f0), 3), 'l': list(layers).index(layer) / max(1, len(layers)), 'a': art, 'x': x}
                 if sus and not art: z['x'], z['ls'], z['le'], cc = loop(x, rate)
@@ -122,17 +142,26 @@ def build(name):
         if abs(n[3]) > .45 or n[4] < .5: odd.append(n)
     z = sorted(zones, key=lambda z: (z['a'], z['m'], z['l'])); lo, hi = z[0]['m'], max(q['m'] for q in z)
     size = pack(name, rate, z); return f'{name:9} {len(z):3} zones  octave {o:+d}  {min(q["m"] for q in z):.0f}-{hi:.0f}  {size / 1e6:.1f} MB  detune ±{max(abs(n[3]) for n in note)}  odd {odd[:4]}'
+def kit():
+    zones = []
+    for name, (secs, folder, mics, pat, layers) in K.items():
+        takes = sorted({(os.path.basename(p), layer) for p, layer in find(B, f'{folder}/{mics[0][0]}', pat)}); assert takes, name
+        for base, layer in takes:
+            parts = [load(fetch(B, f'{folder}/{mic}/{base}', secs), 44100) * w for mic, w in mics if f'{folder}/{mic}/{base}' in tree[B]]; n = max(len(x) for x in parts); x = sum(np.pad(q, ((0, n - len(q)), (0, 0))) for q in parts)
+            zones.append({'d': name, 'm': 60, 'l': list(layers).index(layer) / len(layers), 'a': 0, 'x': trim(x, 44100, secs)})
+    return f'drumkit {len(zones)} takes  {pack("drumkit", 44100, zones) / 1e6:.1f} MB'
 def drums():
     zones = []
     for name, (secs, lib, folder, pat, layers) in D.items():
         got = find(lib, folder, pat); assert got, name
         for p, layer in got: zones.append({'d': name, 'm': 60, 'l': list(layers).index(layer) / len(layers), 'a': 0, 'x': trim(load(fetch(lib, p, secs), 44100), 44100, secs)})
     return f'livedrums {len(zones)} takes  {pack("livedrums", 44100, zones) / 1e6:.1f} MB'
-def job(n): return drums() if n == 'livedrums' else build(n)
+def job(n): return drums() if n == 'livedrums' else kit() if n == 'drumkit' else build(n)
 if __name__ == '__main__':
-    os.makedirs(OUT, exist_ok=True); names = ONLY or [*P, 'livedrums']; jobs = []
+    os.makedirs(OUT, exist_ok=True); names = ONLY or [*P, 'livedrums', 'drumkit']; jobs = []
     for n in names:
-        if n == 'livedrums': jobs += [(lib, p[0], s) for s, lib, folder, pat, _ in D.values() for p in find(lib, folder, pat)]
+        if n == 'drumkit': jobs += [(B, f'{folder}/{mic}/{os.path.basename(p)}', secs) for secs, folder, mics, pat, _ in K.values() for p, _ in find(B, f'{folder}/{mics[0][0]}', pat) for mic, _ in mics if f'{folder}/{mic}/{os.path.basename(p)}' in tree[B]]
+        elif n == 'livedrums': jobs += [(lib, p[0], s) for s, lib, folder, pat, _ in D.values() for p in find(lib, folder, pat)]
         else: jobs += [(lib, p[0], .8 if a else P[n][1]) for a, lib, folder, pat, _ in P[n][3] for p in find(lib, folder, pat)]
     with ThreadPoolExecutor(32) as t: list(t.map(lambda j: fetch(*j), jobs))
     print(len(jobs), 'recordings ready', flush=True)

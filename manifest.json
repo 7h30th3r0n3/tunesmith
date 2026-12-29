@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "tunesmith",
   "display_name": "Tunesmith",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Soundtracks for silent videos, timed to their cuts. Music and sound effects as text, no audio model.",
   "author": { "name": "7h30th3r0n3", "url": "https://github.com/7h30th3r0n3" },
   "repository": { "type": "git", "url": "https://github.com/7h30th3r0n3/tunesmith" },

@@ -1,10 +1,10 @@
 # Sounds
 
-Two families. 22 sounds are made by calculation and live inside the one file. 19 instruments and 11 drums are real recordings, fetched the first time a song uses them.
+Two families. 23 sounds are made by calculation and live inside the one file. 21 instruments and 22 drums are real recordings, fetched the first time a song uses them.
 
 ## Recorded instruments
 
-These are real players, recorded by Versilian Studios and given to the public domain (CC0), so the music you make with them is still yours. Each instrument is one file of 1 to 13 MB. It is downloaded once from this project's GitHub repository, checked, and kept on your machine. After that it works offline.
+These are real players, recorded by Versilian Studios and Karoryfer Samples and given to the public domain (CC0), so the music you make with them is still yours. Each instrument is one file of 1 to 13 MB. It is downloaded once from this project's GitHub repository, checked, and kept on your machine. After that it works offline.
 
 | Family | Names |
 |---|---|
@@ -13,7 +13,11 @@ These are real players, recorded by Versilian Studios and given to the public do
 | Brass | `horns`, `trumpet`, `trombone` |
 | Woodwinds | `flute`, `clarinet`, `oboe`, `sax` (tenor) |
 | Mallets | `vibes`, `marimba` |
-| Drums | `livekick` `livesnare` `livehat` `liveopen` `livecrash` `livetom` `liveclap` `tambourine` `conga` `bongo` `cajon` |
+| Electric | `ebass` (fingered electric bass), `eguitar` (clean electric guitar) |
+| Drum kit | `kitkick` `kitsnare` `kitrimshot` `kitstick` `kithat` `kitopen` `kitpedal` `kittom` `kitfloor` `kitride` `kitcrash` |
+| Other drums | `livekick` `livesnare` `livehat` `liveopen` `livecrash` `livetom` `liveclap` `tambourine` `conga` `bongo` `cajon` |
+
+The drum kit has up to five loudness layers and four takes of each hit, so `x`, `X` and `o` play different recordings and a fast hi-hat never repeats the same one. Close and overhead microphones are mixed in.
 
 Use them like any other sound. A soft note (`C4?`) plays a softly played recording, not a quieter loud one. Bowed and blown instruments play a short, separate recording for notes under a third of a second.
 

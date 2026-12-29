@@ -55,10 +55,27 @@ Disputed: whether swing ratio falls in a straight line with tempo. [Honing and d
 | `glue` | 2 to 1, 30 ms attack, 2 to 4 dB | [Waves](https://www.waves.com/how-to-use-ssl-bus-compressor-classic-mix-glue) |
 | Loudness | -14 LUFS, peaks under -1 dB | [Spotify](https://support.spotify.com/us/artists/article/loudness-normalization/) |
 
+## Electronic production
+
+| What | Value | Source |
+|---|---|---|
+| `reese` | two saws 30 cents apart, low-pass near 650 Hz, over a mono sine | [Native Instruments](https://www.native-instruments.com/blogs/blog/reese-bass) |
+| The kick pushes other tracks down | about 12 dB under 200 Hz, 2 to 4 dB above | [gearnews](https://www.gearnews.com/sidechain-compression-in-techno-workshop/) |
+| `punch` | drums compressed 10 to 1, 10 ms attack, 200 ms release, mixed under the dry drums | [MusicRadar](https://www.musicradar.com/how-to/parallel-compression) |
+| Bass stays in the middle | nothing on the sides under 100 Hz, 24 dB an octave | [iZotope](https://www.izotope.com/en/learn/mid-side-deep-dive.html) |
+| Distortion without harsh aliasing | the antiderivative method | [Vicanek](https://www.vicanek.de/articles/AADistortion.pdf) |
+| Soft clip before the limiter | the top 2 dB | [gearnews](https://www.gearnews.com/how-to-use-clipping-studio/) |
+| Reverb and echo returns | cut under 200 and 300 Hz | [Sound on Sound](https://www.soundonsound.com/techniques/how-optimise-your-reverb-treatments) |
+| `wobble=2` | a filter sweep on eighth notes | [Sound on Sound](https://www.soundonsound.com/techniques/dubstep-secrets) |
+
+Disputed: how far apart the two saws of a reese should be. Sources give 15, 30 and 55 cents. The default is 30, and `detune=` changes it.
+
 ## Not done yet
 
 - The soloist playing behind the beat in jazz, about 30 ms at 150 bpm (Nelias et al. 2022).
 - A lowpass that follows how hard a note is played, on top of the recorded layers.
 - Release recordings for the piano.
+- Chopped drum breaks. The famous ones are not free: the Amen break is still under copyright. The recorded kit plays break patterns instead.
+- Voices. tunesmith does not sing.
 
 No number on this page was tuned by ear: the author of most of this code is an AI assistant, and it cannot hear. If something sounds wrong to you, [say so](https://github.com/7h30th3r0n3/tunesmith/issues).

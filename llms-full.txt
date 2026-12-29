@@ -1,4 +1,4 @@
-tunesmith 0.4.0: write a text file, get finished audio.
+tunesmith 0.5.0: write a text file, get finished audio.
 
   title Night Drive
   bpm 96
@@ -17,10 +17,12 @@ tunesmith 0.4.0: write a text file, get finished audio.
   play verse chorus versex2     // order of sections, put it after them
 
 DRUMS   kick snare clap hat ohat shaker rim tom crash
-SOUNDS  bass sub pad strings keys piano organ pluck guitar lead square bell bass808
+BASS    bass808 (long sine, slides), reese (two detuned saws over a clean sub: drum and bass, techno), bass, sub
+SOUNDS  bass sub pad strings keys piano organ pluck guitar lead square bell bass808 reese
 RECORDED real players, public domain. Each is fetched once (1 to 13 MB), then kept on this machine:
-        grand upright fmpiano violins cellos pizz violin upbass horns trumpet trombone flute clarinet oboe sax harp vibes marimba
-        drums: livekick livesnare livehat liveopen livecrash livetom liveclap tambourine conga bongo cajon
+        grand upright fmpiano violins cellos pizz violin upbass horns trumpet trombone flute clarinet oboe sax harp vibes marimba ebass eguitar
+        drum kit: kitkick kitsnare kitrimshot kitstick kithat kitopen kitpedal kittom kitfloor kitride kitcrash
+        other drums: livekick livesnare livehat liveopen livecrash livetom liveclap tambourine conga bongo cajon
         Stay in the range of the real instrument. Use these when it should sound played, not programmed
 PARTS   hold = sustain the chords. stab x..x = short chords. arp up|down|updown|random 4|8|12|16
         root x... = chord bass note. walk = walking bass
@@ -30,10 +32,11 @@ NOTES   pp p mp mf f ff before a note set how hard the following notes are playe
         is a roll: hat x.x.x3x6 plays 3 then 6 hits inside one step
 CHORDS  5 6 7 9 m m6 m7 maj7 m9 maj9 add9 madd9 sus2 sus4 7sus4 dim dim7 m7b5 aug m11, and slash chords such as C/E
 VOICE   gain= dB, pan= -1..1, reverb= delay= duck= 0..1, cutoff= Hz, attack= release= seconds,
-        drive= 0..1 grit, tune= semitones
+        drive= 0..1 grit, tune= semitones, wobble= filter sweeps per beat (.5 1 2 3 4) with depth= 0..1
 GLOBAL  beats 3 (waltz), loudness -14 (LUFS), length 15 (cut to seconds), seed 1
         skip .5 (start half a second into the song, to put a bar on a cut)
         human .5 (0 machine to 1 loose), space room|plate|hall|church, glue .5 (mix compressor),
+        punch .5 (drums squashed in parallel, for electronic music),
         vinyl .3 (record noise). A section takes lowpass=300>12000, a filter that opens
         loop on (exact bars, the reverb tail wraps to the start, for games)
 CUES    cue 2.4 whoosh gain=-3 pitch=5 len=1.5 pan=-.5     // sound effect at 2.4 seconds
@@ -291,6 +294,7 @@ A `.tune` file has settings, then sections, then `play`. One command per line. `
 | `human .5` | how much the players move, 0 (a machine) to 1: accents, phrase swells, and a timing drift of about 5 ms | .5 |
 | `space hall` | the room: `room`, `plate`, `hall` or `church` | a small plate, or `hall` with recorded instruments |
 | `glue .5` | one gentle compressor over the whole mix, 0 to 1 | 0 |
+| `punch .5` | the drums again, heavily compressed and mixed under the dry ones, 0 to 1. For electronic music and rock | 0 |
 | `vinyl .3` | record hiss and clicks, 0 to 1 | 0 |
 | `swing jazz` | swing by name: `jazz` follows the tempo, `shuffle`, `hiphop` | |
 | `length 15` | cut the audio to this many seconds | the song, plus its tail |
@@ -396,8 +400,10 @@ Use `-` in place of the file name to read the song from standard input.
 | Write | What it does |
 |---|---|
 | `hat x.x.x3x6` | a digit is a roll: that many hits inside one step. 2, 3, 4 or 6 |
-| `bass808 C1:2 ~Eb1:2` | `~` slides into the note from the one before. Works on `bass808`, `bass`, `lead` and recorded instruments |
+| `bass808 C1:2 ~Eb1:2` | `~` slides into the note from the one before. Works on `bass808`, `reese`, `bass`, `lead` and recorded instruments |
+| `reese F1:4` | the drum and bass and techno bass: two saws 30 cents apart over a clean sine. `detune=15` beats slower, `cutoff=` opens it |
 | `voice sub808 = bass808 drive=.6` | `drive` adds grit, 0 to 1, on any voice |
+| `voice wub = lead cutoff=2500 wobble=2 depth=.8` | the filter opens and closes in time: `wobble` is how many times a beat (.5, 1, 2, 3, 4), `depth` how far |
 | `voice low = snare tune=-5` | `tune` moves a voice by semitones, drums included |
 | `section end 2 ritard` | slows the last two bars to a stop, the way players end a piece |
 | `section intro 4 lowpass=300>12000` | a filter over the whole section that opens from 300 to 12000 Hz. One number keeps it still |
@@ -429,11 +435,11 @@ section a 4
 
 # Sounds
 
-Two families. 22 sounds are made by calculation and live inside the one file. 19 instruments and 11 drums are real recordings, fetched the first time a song uses them.
+Two families. 23 sounds are made by calculation and live inside the one file. 21 instruments and 22 drums are real recordings, fetched the first time a song uses them.
 
 ## Recorded instruments
 
-These are real players, recorded by Versilian Studios and given to the public domain (CC0), so the music you make with them is still yours. Each instrument is one file of 1 to 13 MB. It is downloaded once from this project's GitHub repository, checked, and kept on your machine. After that it works offline.
+These are real players, recorded by Versilian Studios and Karoryfer Samples and given to the public domain (CC0), so the music you make with them is still yours. Each instrument is one file of 1 to 13 MB. It is downloaded once from this project's GitHub repository, checked, and kept on your machine. After that it works offline.
 
 | Family | Names |
 |---|---|
@@ -442,7 +448,11 @@ These are real players, recorded by Versilian Studios and given to the public do
 | Brass | `horns`, `trumpet`, `trombone` |
 | Woodwinds | `flute`, `clarinet`, `oboe`, `sax` (tenor) |
 | Mallets | `vibes`, `marimba` |
-| Drums | `livekick` `livesnare` `livehat` `liveopen` `livecrash` `livetom` `liveclap` `tambourine` `conga` `bongo` `cajon` |
+| Electric | `ebass` (fingered electric bass), `eguitar` (clean electric guitar) |
+| Drum kit | `kitkick` `kitsnare` `kitrimshot` `kitstick` `kithat` `kitopen` `kitpedal` `kittom` `kitfloor` `kitride` `kitcrash` |
+| Other drums | `livekick` `livesnare` `livehat` `liveopen` `livecrash` `livetom` `liveclap` `tambourine` `conga` `bongo` `cajon` |
+
+The drum kit has up to five loudness layers and four takes of each hit, so `x`, `X` and `o` play different recordings and a fast hi-hat never repeats the same one. Close and overhead microphones are mixed in.
 
 Use them like any other sound. A soft note (`C4?`) plays a softly played recording, not a quieter loud one. Bowed and blown instruments play a short, separate recording for notes under a third of a second.
 
@@ -1110,11 +1120,28 @@ Disputed: whether swing ratio falls in a straight line with tempo. [Honing and d
 | `glue` | 2 to 1, 30 ms attack, 2 to 4 dB | [Waves](https://www.waves.com/how-to-use-ssl-bus-compressor-classic-mix-glue) |
 | Loudness | -14 LUFS, peaks under -1 dB | [Spotify](https://support.spotify.com/us/artists/article/loudness-normalization/) |
 
+## Electronic production
+
+| What | Value | Source |
+|---|---|---|
+| `reese` | two saws 30 cents apart, low-pass near 650 Hz, over a mono sine | [Native Instruments](https://www.native-instruments.com/blogs/blog/reese-bass) |
+| The kick pushes other tracks down | about 12 dB under 200 Hz, 2 to 4 dB above | [gearnews](https://www.gearnews.com/sidechain-compression-in-techno-workshop/) |
+| `punch` | drums compressed 10 to 1, 10 ms attack, 200 ms release, mixed under the dry drums | [MusicRadar](https://www.musicradar.com/how-to/parallel-compression) |
+| Bass stays in the middle | nothing on the sides under 100 Hz, 24 dB an octave | [iZotope](https://www.izotope.com/en/learn/mid-side-deep-dive.html) |
+| Distortion without harsh aliasing | the antiderivative method | [Vicanek](https://www.vicanek.de/articles/AADistortion.pdf) |
+| Soft clip before the limiter | the top 2 dB | [gearnews](https://www.gearnews.com/how-to-use-clipping-studio/) |
+| Reverb and echo returns | cut under 200 and 300 Hz | [Sound on Sound](https://www.soundonsound.com/techniques/how-optimise-your-reverb-treatments) |
+| `wobble=2` | a filter sweep on eighth notes | [Sound on Sound](https://www.soundonsound.com/techniques/dubstep-secrets) |
+
+Disputed: how far apart the two saws of a reese should be. Sources give 15, 30 and 55 cents. The default is 30, and `detune=` changes it.
+
 ## Not done yet
 
 - The soloist playing behind the beat in jazz, about 30 ms at 150 bpm (Nelias et al. 2022).
 - A lowpass that follows how hard a note is played, on top of the recorded layers.
 - Release recordings for the piano.
+- Chopped drum breaks. The famous ones are not free: the Amen break is still under copyright. The recorded kit plays break patterns instead.
+- Voices. tunesmith does not sing.
 
 No number on this page was tuned by ear: the author of most of this code is an AI assistant, and it cannot hear. If something sounds wrong to you, [say so](https://github.com/7h30th3r0n3/tunesmith/issues).
 

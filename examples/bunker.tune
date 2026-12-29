@@ -1,0 +1,57 @@
+// Techno: a rolling 808 bass off the kick, an acid line that slides, filters that open
+title Bunker
+bpm 132
+key F minor
+human .15
+glue .7
+punch .5
+space room
+loudness -12
+voice rumble = bass808 drive=.8 gain=-9 release=.06 duck=.85
+voice acid = bass cutoff=3200 drive=.6 gain=-11 delay=.3 reverb=.15 duck=.4 center=45
+voice stab = strings attack=.004 release=.18 cutoff=4200 gain=-14 delay=.35 reverb=.4
+voice kick gain=-4
+voice hat gain=-3
+voice clap gain=-2
+voice ohat gain=-8
+
+section intro 4 lowpass=180>3000
+  chords Fm
+  kick   x...x...x...x...
+  rumble root .xxx.xxx.xxx.xxx
+
+section build 4 lowpass=600>14000
+  chords Fm Fm Fm Eb
+  kick   x...x...x...x...
+  hat    ..x...x...x...x. ..x...x...x..3x6
+  rumble root .xxx.xxx.xxx.xxx
+  acid   F2:.25 F2:.25 ~Ab2:.25 F2:.25 C3:.25 F2:.25 ~Eb3:.25 F2:.25 F2:.25 Ab2:.25 F2:.25 ~C3:.25 Bb2:.25 F2:.25 Ab2:.25 ~F3:.25
+
+section drop 8 gain=1
+  chords Fm Fm Fm Eb Fm Fm Db Eb
+  kick   x...x...x...x...
+  clap   ....x.......x...
+  ohat   ..x...x...x...x.
+  hat    x.xxx.xxx.xxx.xx x.xxx.xxx.xx3x.x6
+  rumble root .xxx.xxx.xxx.xxx
+  acid   F2!:.25 F2:.25 ~Ab2:.25 F2:.25 C3!:.25 F2:.25 ~Eb3:.25 F2:.25 F2:.25 Ab2!:.25 F2:.25 ~C3:.25 Bb2:.25 F2:.25 Ab2:.25 ~F3!:.25 | F2!:.25 F2:.25 ~C3:.25 F2:.25 Eb3!:.25 F2:.25 ~F3:.25 C3:.25 F2:.25 F2:.25 ~Ab2!:.25 F2:.25 G2:.25 ~Bb2:.25 F2:.25 ~C3!:.25
+  stab   stab ......x.........x. ..........x.....
+
+section break 4 lowpass=9000>400
+  chords Fm Db
+  stab   hold
+  acid   F2:.25 F2:.25 ~Ab2:.25 F2:.25 C3:.25 F2:.25 ~Eb3:.25 F2:.25 F2:.25 Ab2:.25 F2:.25 ~C3:.25 Bb2:.25 F2:.25 Ab2:.25 ~F3:.25
+  hat    ................ ................ ..x...x...x...x. x.x.x.x.3.3.6.6.
+
+section out 2 fade=out
+  chords Fm
+  kick   x...x...x...x...
+  rumble root .xxx.xxx.xxx.xxx
+
+cue 14.545 riser gain=-5 len=2
+cue 14.545 impact gain=-3
+cue 36.364 riser gain=-3 len=3
+cue 36.364 impact gain=-2
+cue 36.364 explosion gain=-12
+
+play intro build drop break drop out

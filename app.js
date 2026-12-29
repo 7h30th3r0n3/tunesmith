@@ -2,7 +2,7 @@ import { formatReport, SFX } from './tunesmith.mjs';
 import { read, light, COL } from './lit.js';
 import { make, pack, unpack, copyButtons } from './engine.js';
 const $ = id => document.getElementById(id), text = $('text'), audio = new Audio(), out = $('out'), cv = $('roll'), g = cv.getContext('2d');
-const SONGS = ['first-light', 'corner-cafe', 'late-bus', 'night-drive', 'rainy-desk', 'pocket-quest', 'paper-boats', 'warehouse', 'launch-video', 'coffee-launch'];
+const SONGS = ['first-light', 'corner-cafe', 'late-bus', 'night-tube', 'yard-pressure', 'bunker', 'night-drive', 'rainy-desk', 'pocket-quest', 'paper-boats', 'warehouse', 'launch-video', 'coffee-launch'];
 for (const s of SONGS) $('song').add(new Option(s.replace('-', ' '), s));
 let made = null, view = null, glow = () => {}, ready = null; // ready: an example that has not been edited, with its finished MP3
 function preview() { // draw the notes and colour the text at once, before any sound is made

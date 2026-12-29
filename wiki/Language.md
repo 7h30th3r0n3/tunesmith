@@ -17,6 +17,7 @@ A `.tune` file has settings, then sections, then `play`. One command per line. `
 | `human .5` | how much the players move, 0 (a machine) to 1: accents, phrase swells, and a timing drift of about 5 ms | .5 |
 | `space hall` | the room: `room`, `plate`, `hall` or `church` | a small plate, or `hall` with recorded instruments |
 | `glue .5` | one gentle compressor over the whole mix, 0 to 1 | 0 |
+| `punch .5` | the drums again, heavily compressed and mixed under the dry ones, 0 to 1. For electronic music and rock | 0 |
 | `vinyl .3` | record hiss and clicks, 0 to 1 | 0 |
 | `swing jazz` | swing by name: `jazz` follows the tempo, `shuffle`, `hiphop` | |
 | `length 15` | cut the audio to this many seconds | the song, plus its tail |
@@ -122,8 +123,10 @@ Use `-` in place of the file name to read the song from standard input.
 | Write | What it does |
 |---|---|
 | `hat x.x.x3x6` | a digit is a roll: that many hits inside one step. 2, 3, 4 or 6 |
-| `bass808 C1:2 ~Eb1:2` | `~` slides into the note from the one before. Works on `bass808`, `bass`, `lead` and recorded instruments |
+| `bass808 C1:2 ~Eb1:2` | `~` slides into the note from the one before. Works on `bass808`, `reese`, `bass`, `lead` and recorded instruments |
+| `reese F1:4` | the drum and bass and techno bass: two saws 30 cents apart over a clean sine. `detune=15` beats slower, `cutoff=` opens it |
 | `voice sub808 = bass808 drive=.6` | `drive` adds grit, 0 to 1, on any voice |
+| `voice wub = lead cutoff=2500 wobble=2 depth=.8` | the filter opens and closes in time: `wobble` is how many times a beat (.5, 1, 2, 3, 4), `depth` how far |
 | `voice low = snare tune=-5` | `tune` moves a voice by semitones, drums included |
 | `section end 2 ritard` | slows the last two bars to a stop, the way players end a piece |
 | `section intro 4 lowpass=300>12000` | a filter over the whole section that opens from 300 to 12000 Hz. One number keeps it still |
