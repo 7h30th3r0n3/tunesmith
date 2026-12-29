@@ -1,24 +1,41 @@
 # tunesmith
 
-**Your agent can write code. Now it can write the soundtrack.**
+**Soundtracks for videos made by AI agents.** It finds the cuts, writes music that opens up on the main one, and puts a sound on each of the others.
 
-A music and sound engine for AI agents. The agent writes a short text file, tunesmith turns it into finished audio. No samples, no audio model, no API key. One 56 KB file with no dependencies.
+[![A silent video gets a soundtrack while the lines of the song light up](docs/demo.gif)](https://7h30th3r0n3.github.io/tunesmith/)
 
-![A song playing as falling notes](docs/demo.gif)
+**[▶ Hear this video](https://7h30th3r0n3.github.io/tunesmith/)** in your browser. The soundtrack came from this one command:
 
-**[Hear it (MP4, sound on)](docs/demo.mp4)** · [the 38 lines of text behind it](examples/night-drive.tune)
+```
+npx -y github:7h30th3r0n3/tunesmith score coffee.mp4
+```
 
-**[Play with it in your browser](https://7h30th3r0n3.github.io/tunesmith/)** · **[Wiki](https://7h30th3r0n3.github.io/tunesmith/wiki/)**, with a Play button on every example
+You get `coffee-scored.mp4`, and the music as text, so you or your agent can change any note:
+
+```
+section part1 5 gain=1
+  chords Cadd9 D6 Em7 G
+  kick x...x...x...x...
+  bass root x..x..x...x.x...
+  hook E5:.5 G5:.5 A5:1 G5:.5 E5:.5 -:1 | F#5:1.5 E5:.5 D5:2
+
+cue 8 riser len=1
+cue 8 impact
+```
+
+No samples, no audio model, no API key. One 75 KB JavaScript file with no dependencies. `score` needs ffmpeg.
+
+Five moods to start from: `--mood upbeat`, `calm`, `dark`, `playful` or `epic`. If your cuts are soft fades, give the times yourself: `--cuts 4,8,14`. A video that already has a voice keeps it, with the music underneath.
 
 ## Install
 
 Paste this to your agent (Claude Code, Codex, Cursor, or any other that can run commands):
 
-> Run `npx -y github:7h30th3r0n3/tunesmith spec`, then make me a 20 second upbeat track for my product video, with cuts at 4, 8 and 14 seconds.
+> Run `npx -y github:7h30th3r0n3/tunesmith spec`, then give my video a soundtrack that hits its cuts.
 
 Or install it, so your agent knows when to use it:
 
-| | |
+| Your agent | Command |
 |---|---|
 | Any agent with skills | `npx skills add 7h30th3r0n3/tunesmith` |
 | Claude Code | `/plugin marketplace add 7h30th3r0n3/tunesmith` then `/plugin install tunesmith@tunesmith` |
@@ -27,7 +44,7 @@ Or install it, so your agent knows when to use it:
 
 You need Node 20 or later, and Git. MP3 and MP4 output also need ffmpeg.
 
-## What it writes
+## It writes any music, not only for video
 
 ```
 title Night Drive
@@ -47,6 +64,7 @@ play verse
 ```
 
 ```
+tunesmith score video.mp4           # soundtrack for a silent video
 tunesmith song.tune -o song.wav     # or .mp3 .m4a .ogg .flac .mid .mp4
 tunesmith song.tune --stems out/    # one file per track
 tunesmith sfx whoosh -o whoosh.wav  # one sound effect
@@ -74,6 +92,7 @@ line 7: "kik" is not a voice or a command
 - 21 sounds: drums, bass, piano, electric piano, guitar, strings, pads, leads, bells, organ
 - 16 sound effects for video, apps and games. A riser ends on its cue, a whoosh peaks on it
 - Chords voiced for you, with small moves from one to the next. Arpeggios, walking bass, swing
+- `loop on` for game music that repeats without a gap
 - Reverb, delay, ducking under the kick, loudness set to -14 LUFS and a limiter
 - The same text gives the same audio on the same version of Node, so music can live in git and be reviewed in a diff
 - MIDI export, to finish the song in Ableton, Logic or anything else
@@ -82,7 +101,7 @@ The whole language is one page: `tunesmith spec`, or [with examples on the wiki]
 
 ## Examples
 
-| | |
+| Song | |
 |---|---|
 | [night-drive](examples/night-drive.tune) | synthwave, 1 minute |
 | [rainy-desk](examples/rainy-desk.tune) | lofi with a nylon guitar |
@@ -99,5 +118,7 @@ It does not sing, and it will not fool anyone into hearing a real orchestra. If 
 The music you make with it is yours. The code is MIT.
 
 ## Contributing
+
+If tunesmith gave your video a soundtrack, a star helps other people find it.
 
 Songs are the best contribution. [Paste yours here](https://github.com/7h30th3r0n3/tunesmith/issues/new?template=song.yml), or open a pull request that adds a `.tune` file to `examples/`. The tests check that it renders cleanly. New sounds are welcome too: each one is a few lines in `synthNote` or `SFX`.

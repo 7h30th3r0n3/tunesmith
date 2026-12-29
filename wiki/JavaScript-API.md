@@ -40,6 +40,9 @@ console.log(out.report.check);
 | `wav(L, R)` | a 16-bit stereo WAV as `Uint8Array` |
 | `midi(song, sch)` | a MIDI file as `Uint8Array` |
 | `parse(text)` | the song as data, without making sound |
+| `compose({ seconds, cuts, mood })` | the text of a soundtrack |
+| `score(file, { out, mood, cuts, tune, force })` | scores a video. Node only, needs ffmpeg |
+| `playLink(text)` | a link that opens the song on this site. Node only |
 | `formatReport(report)` | the report as text |
 | `SR` | the sample rate, 48000 |
 | `SPEC` | the language on one page |

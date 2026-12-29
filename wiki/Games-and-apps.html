@@ -11,7 +11,7 @@
 <link rel="alternate" type="text/markdown" href="Games-and-apps.md">
 <link rel="icon" href="../docs/icon.svg">
 <link rel="stylesheet" href="../site.css">
-<header class="top"><div><b><a href="../">tunesmith</a></b><nav><a href="../#play">Play</a><a href="./">Wiki</a><a href="https://github.com/7h30th3r0n3/tunesmith">GitHub</a></nav></div></header>
+<header class="top"><div><b><a href="../">tunesmith</a></b><nav><a href="../#play">Play</a><a href="./">Wiki</a><a class="star" href="https://github.com/7h30th3r0n3/tunesmith">Star on GitHub</a></nav></div></header>
 <div class="wrap docs">
 <aside><nav aria-label="Wiki pages"><a href="./">Overview</a><a href="Install.html">Install</a><a href="Your-first-song.html">Your first song</a><a href="Language.html">Language</a><a href="Sounds.html">Sounds</a><a href="Sound-effects.html">Sound effects</a><a href="Music-for-video.html">Music for video</a><a href="Games-and-apps.html" aria-current="page">Games and apps</a><a href="Recipes.html">Recipes</a><a href="The-report.html">The report</a><a href="MCP-server.html">MCP server</a><a href="JavaScript-API.html">JavaScript API</a><a href="Questions.html">Questions</a></nav></aside>
 <main>
@@ -23,11 +23,11 @@ tunesmith sfx jump -o jump.wav pitch=4
 tunesmith sfx explosion -o boom.wav pitch=-6 len=1.5</pre><button>Copy</button></div>
 <p>Make three versions of a sound that plays often, one semitone apart, and pick one at random. It stops sounding like a machine.</p>
 <h2 id="music-that-loops">Music that loops</h2>
-<p>By default a song keeps a tail for the reverb. For a loop, set <code>length</code> to the exact length of the music: bars × beats × 60 / bpm. Four bars at 150 bpm last 6.4 seconds.</p>
+<p>By default a song keeps a tail for the reverb. For a loop, add <code>loop on</code>. The file then lasts exactly as long as its bars, and the end of the reverb plays over the start, so it repeats without a gap. Save it as WAV or OGG, because MP3 adds a short silence.</p>
 <div class="tune"><pre tabindex="0">title Loop
 bpm 150
 key C major
-length 6.4
+loop on
 section a 4
   chords C G/B Am F
   kick   x...x...x...x...

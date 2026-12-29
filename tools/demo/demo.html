@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="../../site.css">
+<style>body{width:1280px;height:720px;overflow:hidden;position:relative}#f{position:absolute;left:36px;top:36px;width:760px;height:428px;overflow:hidden;border-radius:10px}#f svg{display:block;width:760px;height:428px}#f text{font-family:"DejaVu Sans",sans-serif;font-weight:700}
+#cmd{position:absolute;left:36px;top:492px;font:700 25px var(--mono);color:var(--ink)}#cmd b{color:var(--hot)}#line{position:absolute;left:36px;top:556px;width:760px;height:128px}#txt{position:absolute;left:832px;top:36px;width:430px;font-size:11.4px;line-height:1.5;overflow:hidden;height:664px;white-space:pre;text-indent:0}#txt.lit i.on{background:color-mix(in srgb,var(--c) 42%,transparent);color:#fff}</style>
+<div id="f"><svg id="s" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg"></svg></div><div id="cmd"><b>$</b> tunesmith score coffee.mp4</div><canvas id="line"></canvas><pre id="txt" class="lit"></pre>
+<script type="module">
+import { read, light } from '../../lit.js';
+const html = await (await fetch('film.html')).text(); new Function(html.split('<script>')[1].split('</scr' + 'ipt>')[0])();
+const text = (await (await fetch('coffee.tune')).text()).split('\n').slice(1).join('\n'), view = read(text), on = light(document.getElementById('txt'), text, view);
+const c = document.getElementById('line'), g = c.getContext('2d'); c.width = 1520; c.height = 256; g.scale(2, 2);
+window.frame = t => {
+  draw(t); on(t); g.clearRect(0, 0, 760, 128); const pit = view.notes.filter(n => !n.drum && !n.cue).map(n => n.m), lo = Math.min(...pit) - 1, hi = Math.max(...pit) + 1;
+  for (const n of view.notes) { if (n.cue) continue; g.fillStyle = n.c; g.globalAlpha = n.t <= t ? 1 : .22; g.fillRect(n.t * 38, n.drum ? 112 + (n.v.charCodeAt(0) % 3) * 5 : 4 + (hi - n.m) / (hi - lo) * 100, Math.max(2, (n.drum ? .06 : n.d) * 38 - 1), 3.5); }
+  for (const cut of [4, 8, 10, 12, 14, 17]) { g.globalAlpha = t >= cut ? 1 : .5; g.fillStyle = '#fff'; g.fillRect(cut * 38 - 1, 0, 2, 128); } g.globalAlpha = 1; g.fillStyle = '#ff6b4a'; g.fillRect(t * 38 - 1, 0, 3, 128);
+};
+window.ready = true;
+</script>

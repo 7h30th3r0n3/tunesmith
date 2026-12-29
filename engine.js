@@ -12,7 +12,11 @@ export function make(text) {
 }
 const pipe = async (bytes, s) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(s)).arrayBuffer());
 export const pack = async s => btoa(String.fromCharCode(...await pipe(new TextEncoder().encode(s), new CompressionStream('deflate-raw')))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-export const unpack = async s => new TextDecoder().decode(await pipe(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), new DecompressionStream('deflate-raw')));
+export async function unpack(s) { // stops early, so a hostile link cannot fill the memory
+  const r = new Blob([Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), parts = []; let n = 0;
+  for (;;) { const { done, value } = await r.read(); if (done) break; n += value.length; if (n > 100000) { r.cancel().catch(() => {}); throw new Error('too long'); } parts.push(value); }
+  return new Blob(parts).text();
+}
 export function copyButtons(root = document) {
   for (const b of root.querySelectorAll('.copy button')) b.onclick = async () => {
     const p = b.parentElement.querySelector('pre');

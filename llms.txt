@@ -1,8 +1,10 @@
 # tunesmith
 
-> A music and sound engine for AI agents. Write a short text file, get finished audio (WAV, MP3, MIDI, MP4) and a report on what you cannot hear. One JavaScript file, no dependencies, no API key, MIT.
+> Soundtracks for videos made by AI agents, and music and sounds for anything else. One command scores a silent video on its cuts. Or write a short text file and get finished audio (WAV, MP3, MIDI, MP4) and a report on what you cannot hear. One JavaScript file, no dependencies, no API key, MIT.
 
-Run `npx -y github:7h30th3r0n3/tunesmith spec` to read the whole language, then `npx -y github:7h30th3r0n3/tunesmith song.tune -o song.wav`. As an MCP server: `npx -y github:7h30th3r0n3/tunesmith mcp`.
+To score a silent video: `npx -y github:7h30th3r0n3/tunesmith score video.mp4`.
+
+To write music yourself, run `npx -y github:7h30th3r0n3/tunesmith spec` to read the whole language, then `npx -y github:7h30th3r0n3/tunesmith song.tune -o song.wav`. As an MCP server: `npx -y github:7h30th3r0n3/tunesmith mcp`.
 
 ## Docs
 
@@ -12,7 +14,7 @@ Run `npx -y github:7h30th3r0n3/tunesmith spec` to read the whole language, then 
 - [Language](https://7h30th3r0n3.github.io/tunesmith/wiki/Language.md): A .tune file has settings, then sections, then play. One command per line. // starts a comment. Spaces at the start of a line are optional.
 - [Sounds](https://7h30th3r0n3.github.io/tunesmith/wiki/Sounds.md): 21 sounds, all made by calculation. There are no recordings inside, so there is nothing to license.
 - [Sound effects](https://7h30th3r0n3.github.io/tunesmith/wiki/Sound-effects.md): 16 effects for video, games and apps. Use them in a song with cue, or save one to a file.
-- [Music for video](https://7h30th3r0n3.github.io/tunesmith/wiki/Music-for-video.md): A video made by an agent is often silent. Here is how to score one, with the hits on the cuts.
+- [Music for video](https://7h30th3r0n3.github.io/tunesmith/wiki/Music-for-video.md): One command gives a silent video a soundtrack:
 - [Games and apps](https://7h30th3r0n3.github.io/tunesmith/wiki/Games-and-apps.md): Each one is a small file you can ship. pitch is in semitones and len stretches it.
 - [Recipes](https://7h30th3r0n3.github.io/tunesmith/wiki/Recipes.md): Complete songs to copy, play and change. More of them are in examples.
 - [The report](https://7h30th3r0n3.github.io/tunesmith/wiki/The-report.md): An agent cannot hear what it made. So every render measures the audio and says what stands out:

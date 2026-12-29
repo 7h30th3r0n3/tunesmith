@@ -50,7 +50,7 @@ for (const p of PAGES) {
 <link rel="alternate" type="text/markdown" href="${p}.md">
 <link rel="icon" href="../docs/icon.svg">
 <link rel="stylesheet" href="../site.css">
-<header class="top"><div><b><a href="../">tunesmith</a></b><nav><a href="../#play">Play</a><a href="./">Wiki</a><a href="${REPO}">GitHub</a></nav></div></header>
+<header class="top"><div><b><a href="../">tunesmith</a></b><nav><a href="../#play">Play</a><a href="./">Wiki</a><a class="star" href="${REPO}">Star on GitHub</a></nav></div></header>
 <div class="wrap docs">
 <aside><nav aria-label="Wiki pages">${PAGES.map(q => `<a href="${q === 'Home' ? './' : `${q}.html`}"${q === p ? ' aria-current="page"' : ''}>${label(q)}</a>`).join('')}</nav></aside>
 <main>
@@ -64,9 +64,11 @@ ${html(md)}
 }
 files['llms.txt'] = `# tunesmith
 
-> A music and sound engine for AI agents. Write a short text file, get finished audio (WAV, MP3, MIDI, MP4) and a report on what you cannot hear. One JavaScript file, no dependencies, no API key, MIT.
+> Soundtracks for videos made by AI agents, and music and sounds for anything else. One command scores a silent video on its cuts. Or write a short text file and get finished audio (WAV, MP3, MIDI, MP4) and a report on what you cannot hear. One JavaScript file, no dependencies, no API key, MIT.
 
-Run \`npx -y github:7h30th3r0n3/tunesmith spec\` to read the whole language, then \`npx -y github:7h30th3r0n3/tunesmith song.tune -o song.wav\`. As an MCP server: \`npx -y github:7h30th3r0n3/tunesmith mcp\`.
+To score a silent video: \`npx -y github:7h30th3r0n3/tunesmith score video.mp4\`.
+
+To write music yourself, run \`npx -y github:7h30th3r0n3/tunesmith spec\` to read the whole language, then \`npx -y github:7h30th3r0n3/tunesmith song.tune -o song.wav\`. As an MCP server: \`npx -y github:7h30th3r0n3/tunesmith mcp\`.
 
 ## Docs
 

@@ -36,3 +36,14 @@ footer{border-top:1px solid var(--line);margin-top:84px;padding:26px 0 40px;colo
 .docs p code,.docs li code,.docs td code{color:var(--gold)}.tune{margin:16px 0}.tune .bar{margin:8px 0 0}.tune .msg{color:var(--dim);align-self:center}
 @media(max-width:860px){.board,.two,.docs{grid-template-columns:minmax(0,1fr)}.board>div:last-child{order:-1}.board canvas{height:220px}.board textarea{height:380px}.docs{gap:20px}.docs aside{position:static;columns:2}section.band{padding-top:56px}.top nav{gap:16px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+h1{font:700 clamp(1.75rem,4.3vw,3.3rem)/1.12 var(--mono);letter-spacing:-.045em}.docs h1{font-size:2rem}
+.top b{font-family:var(--mono)}.star{border:1px solid #6b6980;border-radius:6px;padding:3px 12px}
+button,select,.btn{border-color:#6b6980}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:44px;align-items:center;padding-top:52px}.film{position:relative}.film video{width:100%;display:block;border-radius:10px;aspect-ratio:16/9;background:var(--panel)}.film button{position:absolute;left:14px;bottom:14px}
+.lit i{font-style:normal;border-radius:3px;transition:color .25s,background .25s}.lit i.on{color:var(--c);background:color-mix(in srgb,var(--c) 26%,transparent);transition:none}
+.edit{position:relative;height:520px}.edit pre,.edit textarea{position:absolute;inset:0;margin:0;width:100%;height:100%;padding:14px;border:1px solid #6b6980;border-radius:6px;font:14px/1.55 var(--mono);white-space:pre;tab-size:4;letter-spacing:0}
+.edit pre{background:var(--panel);overflow:hidden;color:var(--ink)}.board .edit textarea{height:100%;resize:none;overflow:auto;background:transparent;color:transparent;caret-color:var(--ink)}.edit textarea::selection{background:#599dff66;color:transparent}
+.ask{color:var(--dim);margin:12px 0 0}#play{min-width:136px}
+.moods{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr);gap:26px;padding-top:30px}.board>div:last-child{order:0}.edit{height:300px}.edit pre,.edit textarea{font-size:16px}.top nav{font-size:.95rem}}
+@media(prefers-reduced-motion:reduce){.lit i{transition:none}}

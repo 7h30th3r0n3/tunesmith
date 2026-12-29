@@ -1,21 +1,24 @@
-import { formatReport, render, parse, schedule, wav, SFX, VOICES } from './tunesmith.mjs';
+import { formatReport, SFX } from './tunesmith.mjs';
+import { read, light, COL } from './lit.js';
 import { make, pack, unpack, copyButtons } from './engine.js';
 const $ = id => document.getElementById(id), text = $('text'), audio = new Audio(), out = $('out'), cv = $('roll'), g = cv.getContext('2d');
 const SONGS = ['night-drive', 'rainy-desk', 'pocket-quest', 'paper-boats', 'warehouse', 'launch-video', 'coffee-launch'];
-const COL = ['#ff6b4a', '#ffc43d', '#4ac9a3', '#599dff', '#c478ff', '#ff82b2', '#96d65a', '#78d8e8'];
 for (const s of SONGS) $('song').add(new Option(s.replace('-', ' '), s));
-let made = null, view = null;
-const DRUMS = new Set(['kick', 'snare', 'clap', 'hat', 'ohat', 'shaker', 'rim', 'tom', 'crash'].filter(k => VOICES[k]));
-function preview() { // draw the notes at once, before any sound is made
-  try { const song = parse(text.value), sch = schedule(song), notes = []; for (const [v, evs] of Object.entries(sch.tracks)) for (const e of evs) notes.push({ t: e.t, d: e.dur, m: e.midi, v, drum: DRUMS.has(song.voices[v].kind) }); view = { notes, names: Object.keys(sch.tracks), bar: 60 / song.bpm * song.beats }; } catch { /* keep the last good picture while typing */ }
+let made = null, view = null, glow = () => {}, ready = null; // ready: an example that has not been edited, with its finished MP3
+function preview() { // draw the notes and colour the text at once, before any sound is made
+  try { view = read(text.value); glow = light($('lit'), text.value, view); } catch { glow = light($('lit'), text.value, null); }
+  $('lit').scrollTop = text.scrollTop; $('lit').scrollLeft = text.scrollLeft;
 }
+const label = () => { $('play').textContent = playing && playing !== text.value ? 'Play changes' : audio.paused ? 'Play' : 'Pause'; };
+let playing = null; // the text you are hearing
+text.onscroll = () => { $('lit').scrollTop = text.scrollTop; $('lit').scrollLeft = text.scrollLeft; };
 const say = (s, bad) => { out.textContent = s; out.className = bad ? 'bad' : ''; };
 
 /* player */
 async function build() {
   const src = text.value; $('play').disabled = true; $('play').textContent = 'Rendering'; say('Rendering. A one minute song takes a few seconds.');
   const r = await make(src); if (r.cancelled) return false;
-  $('play').disabled = false; $('play').textContent = 'Play';
+  $('play').disabled = false; label();
   if (r.error) {
     say(r.error, true);
     if (r.line) { const l = src.split('\n'), a = l.slice(0, r.line - 1).join('\n').length + (r.line > 1 ? 1 : 0); text.focus(); text.setSelectionRange(a, a + (l[r.line - 1] || '').length); }
@@ -23,18 +26,27 @@ async function build() {
   }
   if (made) URL.revokeObjectURL(made.url);
   made = { ...r, src, url: URL.createObjectURL(new Blob([r.audio], { type: 'audio/wav' })) };
-  audio.src = made.url; preview(); $('wav').disabled = $('mid').disabled = false; say(formatReport(r.report)); return true;
+  say(formatReport(r.report)); return true;
 }
 async function play() {
-  if (!audio.paused) return audio.pause();
-  if (!made || made.src !== text.value) if (!await build()) return;
-  try { await audio.play(); } catch { say('Ready. Press Play once more to hear it.'); }
+  const src = text.value;
+  if (playing === src) { if (!audio.paused) return audio.pause(); return audio.play().catch(() => say('Press Play once more to hear it.')); }
+  audio.pause();
+  if (ready?.src === src) { audio.src = ready.url; playing = src; say('This one was rendered in advance. Change a line and your browser renders it.'); }
+  else { if (made?.src !== src && !await build()) return; audio.src = made.url; playing = src; }
+  try { await audio.play(); } catch { say('Ready. Press Play once more to hear it.'); label(); }
 }
 $('play').onclick = play;
-audio.onplay = () => { $('play').textContent = 'Pause'; }; audio.onpause = () => { $('play').textContent = 'Play'; };
+audio.onplay = audio.onpause = label; audio.onended = () => { label(); ask(); };
+const ask = () => { $('ask').hidden = false; };
 const save = (url, ext) => { const a = document.createElement('a'); a.href = url; a.download = (made.report.title.replace(/[^\w -]/g, '').trim() || 'song') + ext; a.click(); };
-$('wav').onclick = () => save(made.url, '.wav');
-$('mid').onclick = () => { const u = URL.createObjectURL(new Blob([made.mid], { type: 'audio/midi' })); save(u, '.mid'); setTimeout(() => URL.revokeObjectURL(u), 5000); };
+const need = async () => made?.src === text.value || await build();
+$('wav').onclick = async () => { if (await need()) { save(made.url, '.wav'); ask(); } };
+$('mid').onclick = async () => { if (await need()) { const u = URL.createObjectURL(new Blob([made.mid], { type: 'audio/midi' })); save(u, '.mid'); setTimeout(() => URL.revokeObjectURL(u), 5000); ask(); } };
+const film = $('film');
+$('hear').onclick = () => { if (film.muted) { audio.pause(); film.currentTime = 0; film.muted = false; film.play().catch(() => {}); } else film.muted = true; $('hear').textContent = film.muted ? 'Turn the sound on' : 'Mute'; };
+audio.addEventListener('play', () => { film.muted = true; $('hear').textContent = 'Turn the sound on'; });
+if (matchMedia('(prefers-reduced-motion:reduce)').matches) { film.autoplay = false; film.pause(); film.controls = true; $('hear').hidden = true; }
 
 /* sharing */
 const link = async () => { const u = `${location.origin}${location.pathname}#s=${await pack(text.value)}`; history.replaceState(null, '', u); return u; };
@@ -48,20 +60,18 @@ $('post').onclick = async () => {
   const n = text.value.split('\n').filter(l => l.trim()).length, u = `https://x.com/intent/post?text=${encodeURIComponent(`This song is ${n} lines of text. Press Play:`)}&url=${encodeURIComponent(await link())}`;
   if (w) w.location = u; else location.href = u;
 };
-async function load(name) { const r = await fetch(`examples/${name}.tune`); if (!r.ok) throw new Error(); text.value = await r.text(); $('song').value = name; }
+async function load(name) { const r = await fetch(`examples/${name}.tune`); if (!r.ok) throw new Error(); text.value = await r.text(); ready = { src: text.value, url: `docs/audio/${name}.mp3` }; $('song').value = name; preview(); }
 async function start(name) { audio.pause(); try { await load(name); } catch { return say('Could not load that example.', true); } history.replaceState(null, '', location.pathname); await play(); }
 $('song').onchange = e => { if (e.target.value) start(e.target.value); };
 $('coffee').onclick = () => { $('play-area').scrollIntoView(); start('coffee-launch'); };
-text.oninput = () => { $('song').value = ''; if (audio.paused) preview(); };
-text.onkeydown = e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); audio.pause(); play(); } };
+text.oninput = () => { if (ready?.src !== text.value) $('song').value = ''; preview(); label(); };
+text.onkeydown = e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); if (playing === text.value) audio.currentTime = 0; if (audio.paused || playing !== text.value) play(); } };
 
 /* sound effects */
-const cache = {};
 Object.keys(SFX).forEach((name, i) => {
   const b = document.createElement('button'); b.textContent = name; b.title = SFX[name].about; b.style.setProperty('--c', COL[i % COL.length]);
   b.onclick = () => {
-    if (!cache[name]) { const o = render(`loudness -18\ncue ${{ riser: SFX.riser.d, whoosh: .35, swipe: .11 }[name] || 0} ${name}`); cache[name] = URL.createObjectURL(new Blob([wav(o.L, o.R)], { type: 'audio/wav' })); }
-    const a = new Audio(cache[name]); b.classList.add('on'); a.play().catch(() => {}); setTimeout(() => b.classList.remove('on'), SFX[name].d * 1000);
+    const a = new Audio(`docs/audio/sfx-${name}.mp3`); audio.volume = .35; const back = () => { audio.volume = 1; b.classList.remove('on'); }; a.onended = a.onerror = back; b.classList.add('on'); a.play().catch(back);
   };
   $('pads').append(b);
 });
@@ -69,7 +79,8 @@ Object.keys(SFX).forEach((name, i) => {
 /* install tabs */
 const RUN = 'npx -y github:7h30th3r0n3/tunesmith', MCP = JSON.stringify({ mcpServers: { tunesmith: { command: 'npx', args: ['-y', 'github:7h30th3r0n3/tunesmith', 'mcp'] } } }, null, 2);
 const TABS = {
-  'Any agent': ['Paste this into the chat. The agent reads the language and starts composing.', `Run \`${RUN} spec\`, then write me a 20 second upbeat track and save it as music.wav.`],
+  'Silent video': ['It writes video-scored.mp4 and the text of the music next to it.', `${RUN} score video.mp4 --mood calm`],
+  'Any agent': ['Paste this into the chat. The agent reads the language and starts composing.', `Run \`${RUN} spec\`, then give my video a soundtrack that hits its cuts.`],
   Skill: ['Your agent then knows when to use it, without being told.', 'npx skills add 7h30th3r0n3/tunesmith'],
   'Claude Code': ['The plugin holds the skill and the MCP server.', '/plugin marketplace add 7h30th3r0n3/tunesmith\n/plugin install tunesmith@tunesmith'],
   Codex: ['This adds the MCP server.', `codex mcp add tunesmith -- ${RUN} mcp`],
@@ -89,17 +100,18 @@ const tabs = Object.entries(TABS).map(([name, [why, code]], i, all) => {
 tabs[0].click(); copyButtons();
 
 /* falling notes */
-cv.onclick = e => { if (made && audio.duration) { const r = cv.getBoundingClientRect(); audio.currentTime = Math.min(audio.duration, Math.max(0, audio.currentTime + ((e.clientX - r.left) / r.width - .3) * 6)); } };
+cv.onclick = e => { if (audio.duration) { const r = cv.getBoundingClientRect(); audio.currentTime = Math.min(audio.duration, Math.max(0, audio.currentTime + ((e.clientX - r.left) / r.width - .3) * 6)); } };
+const notes0 = v => { const e = v.notes.at(-1)?.t || 0; return e * .5; }; // before Play, show the middle of the song
 function draw() {
   requestAnimationFrame(draw);
   const k = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight, pw = Math.round(W * k), ph = Math.round(H * k); if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
-  g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; g.fillStyle = '#111118'; g.fillRect(0, 0, W, H); if (!view) return;
-  const t = made?.src === text.value || !audio.paused ? audio.currentTime : 0, { names, notes, bar } = view, dr = [...new Set(notes.filter(n => n.drum).map(n => n.v))], pit = notes.filter(n => !n.drum).map(n => n.m);
+  g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; g.fillStyle = '#111118'; g.fillRect(0, 0, W, H); glow(playing === text.value && (!audio.paused || audio.currentTime) && !audio.ended ? audio.currentTime : null); if (!view) return;
+  const idle = playing !== text.value || (audio.paused && !audio.currentTime), t = idle ? Math.min(30, notes0(view)) : audio.currentTime, { names, bar } = view, notes = view.notes.filter(n => !n.cue), dr = [...new Set(notes.filter(n => n.drum).map(n => n.v))], pit = notes.filter(n => !n.drum).map(n => n.m);
   const lo = Math.min(60, ...pit) - 2, hi = Math.max(61, ...pit) + 2, top = 12, rh = 11, dt = H - 12 - dr.length * rh, nh = (dt - top - 8) / (hi - lo), x0 = W * .3, pps = W / 6;
   g.fillStyle = '#fff'; g.globalAlpha = .08; for (let b = Math.max(0, Math.floor((t - 2) / bar)); b * bar < t + 5; b++) g.fillRect(x0 + (b * bar - t) * pps, 0, 1, H);
   for (const n of notes) {
     const d = n.drum ? .07 : n.d, x = x0 + (n.t - t) * pps, w = Math.max(3, d * pps - 2); if (x > W || x + w < 0) continue;
-    g.fillStyle = COL[names.indexOf(n.v) % COL.length]; g.globalAlpha = t >= n.t && t < n.t + Math.max(d, .12) ? 1 : t > n.t ? .28 : .65;
+    g.fillStyle = COL[names.indexOf(n.v) % COL.length]; g.globalAlpha = t >= n.t && t < n.t + Math.max(d, .12) ? 1 : t > n.t ? .5 : .7;
     g.fillRect(x, n.drum ? dt + dr.indexOf(n.v) * rh : top + (hi - n.m) * nh, w, n.drum ? rh - 2 : Math.max(3, nh - 1));
   }
   g.globalAlpha = .5; g.fillStyle = '#fff'; g.fillRect(x0, 0, 2, H);
@@ -107,7 +119,7 @@ function draw() {
 draw();
 async function openSong() {
   const m = /^#s=([\w-]+)$/.exec(location.hash);
-  try { if (m) { text.value = await unpack(m[1]); $('song').value = ''; } else await load('night-drive'); preview(); say('Press Play.'); } catch { say('That link is damaged. Pick an example instead.', true); }
+  try { if (m) { text.value = await unpack(m[1]); $('song').value = ''; } else await load('launch-video'); preview(); say(m ? 'Someone shared this song. Press Play, then change a line and share your version.' : 'Press Play.'); } catch { say('That link is damaged. Pick an example instead.', true); }
 }
 addEventListener('hashchange', () => { if (location.hash.startsWith('#s=')) { audio.pause(); openSong(); } });
 await openSong();

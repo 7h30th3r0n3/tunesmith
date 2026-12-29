@@ -10,7 +10,7 @@ export function reply(body) {
   const link = `https://7h30th3r0n3.github.io/tunesmith/#s=${deflateRawSync(text).toString('base64url')}`;
   let out;
   try {
-    const song = parse(text), s = song.length ?? schedule(song).end;
+    const song = parse(text), s = Math.max(song.length ?? 0, schedule(song).end, ...song.cues.map(c => c.t));
     if (s > 300) return `This song lasts ${Math.round(s)} seconds. The automatic check stops at 300, so a person will look at it.`;
     out = formatReport(render(song).report);
   } catch (e) { out = null; return `This does not render yet:\n\n\`\`\`text\n${e.message.replace(/`/g, "'")}\n\`\`\`\n\n[Fix it in the playground](${link}), then edit the issue.`; }

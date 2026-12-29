@@ -1,0 +1,40 @@
+// Written by "tunesmith score". Change anything, then render it again.
+title coffee
+bpm 120
+key G major
+length 20
+voice hook = pluck gain=-3 reverb=.3
+voice comp = guitar gain=-10 pan=-.3
+
+section intro 4
+  chords Gmaj7 Em7 Cadd9 D6
+  shaker x.o.x.o.x.o.x.o.
+  keys stab x.....x...x.....
+  hook B4:.5 D5:.5 E5:1 -:2 | -:2 G5:.5 E5:.5 D5:1 | E5:1.5 D5:.5 C5:1 -:1 | A4:.5 B4:.5 D5:2 -:1
+
+section part1 5 gain=1
+  chords Cadd9 D6 Em7 G
+  kick x...x...x...x...
+  clap ....x.......x...
+  hat ..x...x...x...x.
+  bass root x..x..x...x.x...
+  keys stab x.....x...x.....
+  comp stab ..x...x...x...x.
+  hook E5:.5 G5:.5 A5:1 G5:.5 E5:.5 -:1 | F#5:1.5 E5:.5 D5:2 | B5:1 G5:1 E5:1 -:1 | D5:.5 E5:.5 G5:2 -:1 | E5:.5 G5:.5 A5:1 G5:.5 E5:.5 -:1
+
+section finish 1
+  chords Gmaj7
+  kick X...............
+  crash x...............
+  bass root x...............
+  pad hold
+
+// one sound on each cut
+cue 4 whoosh gain=-4 pan=-0.4
+cue 8 riser gain=-6 len=1
+cue 8 impact gain=-2
+cue 10 swipe gain=-4 pan=0.4
+cue 12 whoosh gain=-4 pan=-0.4
+cue 14 swipe gain=-4 pan=0.4
+cue 17 impact gain=-6 pitch=5
+cue 17 shimmer gain=-5

@@ -1,6 +1,24 @@
 # Music for a video
 
-A video made by an agent is often silent. Here is how to score one, with the hits on the cuts.
+One command gives a silent video a soundtrack:
+
+```
+npx -y github:7h30th3r0n3/tunesmith score video.mp4 --mood upbeat
+```
+
+It finds the cuts with ffmpeg, picks a tempo, starts the main part of the music on the main cut, and puts a sound on each of the others. You get `video-scored.mp4` and `video-scored.tune`. Your video file is not changed.
+
+| Option | |
+|---|---|
+| `--mood` | `upbeat`, `calm`, `dark`, `playful` or `epic` |
+| `--cuts 4,8,14` | your own times. Use it for soft fades, which are not detected |
+| `--tune my.tune` | put this song under the video. Edit the one you got, then use it here |
+| `-o out.mp4` | another name. `.mov` and `.mkv` work too |
+| `--force` | replace files from an earlier run |
+
+If the video already has sound, the music is mixed about 13 dB under it. An empty sound track counts as silent.
+
+The rest of this page shows how to write a score by hand.
 
 ## 1. Write down the cuts
 
@@ -17,6 +35,8 @@ In 4/4, one bar lasts 240 / bpm seconds. At 120 bpm that is 2 seconds, so 8 seco
 | 8 s | 120 | 4 |
 | 10 s | 96 | 4 |
 | 12 s | 100 | 5 |
+
+If no tempo fits, `skip .4` starts the song 0.4 seconds in, so every bar comes that much earlier.
 
 ## 3. Build before the cut, open up after it
 
@@ -49,6 +69,12 @@ cue 14 shimmer
 `riser` ends exactly on its cue, so give it the time of the cut. `whoosh` and `swipe` peak on theirs. All the others start on it.
 
 ## 4. Put the sound under the picture
+
+```
+tunesmith score video.mp4 --tune music.tune
+```
+
+Or with ffmpeg:
 
 ```
 tunesmith music.tune -o music.wav

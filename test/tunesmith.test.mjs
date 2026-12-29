@@ -5,7 +5,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { render, parse, schedule, midi, wav, lufs, noteToMidi, parseChord, VOICES, SFX, SR, SPEC, VERSION, TuneError } from '../tunesmith.mjs';
+import { render, parse, schedule, midi, wav, lufs, noteToMidi, parseChord, VOICES, SFX, SR, SPEC, VERSION, TuneError, MOODS, compose, score, playLink } from '../tunesmith.mjs';
+import { inflateRawSync } from 'node:zlib';
 import { reply } from '../tools/song-bot.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -92,7 +93,7 @@ test('MCP server answers, renders and reports errors', () => {
       q(3, 'tools/call', { name: 'tunesmith_render', arguments: { text: 'section a 1\nkick x...', path: f } }), q(4, 'tools/call', { name: 'tunesmith_render', arguments: { text: 'section a 1\nkik x...' } }),
       q(5, 'tools/call', { name: 'tunesmith_sfx', arguments: { name: 'pop', path: f, pitch: 3 } }), q(6, 'nope'), 'junk'].join('\n');
     const r = spawnSync('node', [join(root, 'tunesmith.mjs'), 'mcp'], { input, encoding: 'utf8' }), m = r.stdout.trim().split('\n').map(JSON.parse);
-    assert.deepEqual(m.map(x => x.id), [1, 2, 3, 4, 5, 6, null]); assert.equal(m[1].result.tools.length, 3); assert.match(m[2].result.content[0].text, /wrote/); assert.ok(existsSync(f));
+    assert.deepEqual(m.map(x => x.id), [1, 2, 3, 4, 5, 6, null]); assert.equal(m[1].result.tools.length, 4); assert.match(m[2].result.content[0].text, /wrote/); assert.ok(existsSync(f));
     assert.equal(m[3].result.isError, true); assert.match(m[3].result.content[0].text, /did you mean "kick"/); assert.equal(m[4].result.isError, false); assert.equal(m[5].error.code, -32601);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
@@ -110,7 +111,42 @@ test('the generated site is up to date', () => {
 test('the song bot answers good, broken, missing and very long songs', () => {
   const box = t => `### The .tune text\n\n\`\`\`text\n${t}\n\`\`\`\n`;
   assert.match(reply(box('section a 1\nkick x...')), /It renders.*#s=[\w-]+\)/); assert.match(reply(box('section a 1\nkik x...')), /did you mean "kick"/);
-  assert.match(reply('hello'), /could not find/); assert.match(reply(box('bpm 30\nsection a 128\nkick x...')), /stops at 300/); assert.match(reply(box('cue 0 pop\nlength 900')), /stops at 300/);
+  assert.match(reply('hello'), /could not find/); assert.match(reply(box('bpm 60\nsection a 128\nkick x...')), /stops at 300/); assert.match(reply(box('cue 0 pop\nlength 900')), /stops at 300/);
+});
+test('hostile songs stop at once, before any sound is made', () => {
+  for (const [t, re] of [['section a 1\nkick x\nplay ax9999999', /1000 sections/], ['section a 1\nlead C5:.0000001', /too short/], ['section a 128\nkick x\nplay ax999', /stay under 900/], ['key C toString', /unknown key/], ['section a 1\nchords CtoString\nkeys hold', /unknown chord/], ['cue 1 constructor', /unknown sound effect/], ['voice x = constructor', /unknown sound/], ['section a 1\nkick x\nplay constructor', /no section/]]) { const a = Date.now(); assert.throws(() => render(t), re); assert.ok(Date.now() - a < 1000, t); }
+});
+test('files only go to this machine', () => {
+  const q = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'tunesmith_sfx', arguments: { name: 'pop', path: 'tcp://127.0.0.1:9/x.mp3' } } });
+  assert.match(spawnSync('node', [join(root, 'tunesmith.mjs'), 'mcp'], { input: q, encoding: 'utf8' }).stdout, /not an address/);
+});
+test('loops are exact, swing moves eighths, and common spellings are understood', () => {
+  assert.equal(render('loop on\nbpm 120\nsection a 2\nkick x...\npad C4:8').L.length, 4 * SR);
+  const h = schedule(parse('bpm 60\nswing .5 8\nsection a 1\nhat x.x.x.x.x.x.x.x.')).tracks.hat; assert.equal(h[1].t, .75); assert.equal(h[2].t, 1);
+  assert.doesNotThrow(() => parse('# a note\ntempo 90\nsection a 1\nchords Amin7\nkeys hold\nlead c5:1? [C5 E5]:1! -:2'));
+});
+test('a play link holds the whole song', async () => {
+  const t = 'title é\nsection a 1\nkick x...', u = await playLink(t); assert.equal(inflateRawSync(Buffer.from(u.split('#s=')[1], 'base64url')).toString(), t);
+});
+test('every step, note and chord knows where it is written', () => {
+  const t = 'section a 2\n  chords Am7 C,G\n  kick  x..x  x...\n  keys stab x...\n  bass root\n  lead  C5:1 [E5 G5]:1 -:2 | A4:4', L = t.split('\n'), s = schedule(parse(t)), at = w => L[w[0] - 1].slice(w[1], w[1] + w[2]);
+  for (const e of s.tracks.kick) assert.equal(at(e.src), 'x'); assert.deepEqual([...new Set(s.tracks.lead.map(e => at(e.src)))], ['C5:1', '[E5 G5]:1', 'A4:4']); assert.deepEqual([...new Set(s.tracks.keys.map(e => at(e.by)))], ['Am7', 'C', 'G']);
+});
+test('every mood opens up on the main cut, at any length', () => {
+  for (const mood of Object.keys(MOODS)) for (const [seconds, cuts] of [[15.03, [3.2, 7.133, 11.5]], [61, [5, 21.4, 44]], [2.5, [1]], [8, []], [30, [12]]]) {
+    const s = parse(compose({ seconds, cuts, mood })), sch = schedule(s), main = sch.marks.find(m => m.name === 'part1'); assert.ok(sch.end >= seconds - .1, `${mood} ${seconds}`);
+    if (cuts.length) assert.ok(cuts.some(c => Math.abs(c - main.t) < .02), `${mood} ${seconds} ${main.t}`);
+  }
+});
+test('scores a silent video on its cuts', { skip: spawnSync('ffmpeg', ['-version']).status !== 0 }, async () => {
+  const d = mkdtempSync(join(tmpdir(), 'tune-')), v = join(d, 'v.mp4');
+  try {
+    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=red:s=320x180:d=2.5[a];color=white:s=320x180:d=3.5[b];[a][b]concat=n=2:v=1', '-r', '30', v]);
+    const r = await score(v); assert.ok(Math.abs(r.cuts[0] - 2.5) < .05 && r.cuts.length === 1, String(r.cuts)); assert.ok(existsSync(join(d, 'v-scored.mp4')) && existsSync(join(d, 'v-scored.tune')));
+    const loud = async a => { const f = join(d, 'in.mp4'), o = join(d, 'out.mp4'); execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', v, '-f', 'lavfi', '-i', a, '-c:v', 'copy', '-t', '6', f]); const r = await score(f, { out: o, force: true }); return [r.sound, r.voice]; };
+    assert.deepEqual(await loud('anullsrc=r=48000:cl=stereo'), [false, null]); const [has, level] = await loud('sine=f=440'); assert.equal(has, true); assert.ok(level > -40 && level < -5);
+    await assert.rejects(score(v), /already exists/); await assert.rejects(score(v, { out: v, force: true }), /replace your video/);
+  } finally { rmSync(d, { recursive: true, force: true }); }
 });
 test('all version numbers agree', () => {
   for (const f of ['package.json', 'manifest.json', '.claude-plugin/plugin.json', 'server.json']) assert.equal(JSON.parse(readFileSync(join(root, f), 'utf8')).version, VERSION, f);

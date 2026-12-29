@@ -14,13 +14,13 @@ Make three versions of a sound that plays often, one semitone apart, and pick on
 
 ## Music that loops
 
-By default a song keeps a tail for the reverb. For a loop, set `length` to the exact length of the music: bars × beats × 60 / bpm. Four bars at 150 bpm last 6.4 seconds.
+By default a song keeps a tail for the reverb. For a loop, add `loop on`. The file then lasts exactly as long as its bars, and the end of the reverb plays over the start, so it repeats without a gap. Save it as WAV or OGG, because MP3 adds a short silence.
 
 ```tune
 title Loop
 bpm 150
 key C major
-length 6.4
+loop on
 section a 4
   chords C G/B Am F
   kick   x...x...x...x...

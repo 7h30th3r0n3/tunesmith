@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // tunesmith: a music and sound engine for AI agents. One file, no dependencies.
 // Text in, finished audio out, plus a report on what an agent cannot hear.
-export const VERSION = '0.2.1';
+export const VERSION = '0.3.0';
 export const SR = 48000;
 const TAU = Math.PI * 2;
 const db = d => 10 ** (d / 20);
@@ -41,13 +41,15 @@ const CHORDS = {
 };
 const acc = s => (s === '#' ? 1 : s === 'b' ? -1 : 0);
 export function noteToMidi(s) {
-  const m = /^([A-G])([#b]?)(-?\d)$/.exec(s);
-  return m ? PC[m[1]] + acc(m[2]) + 12 * (+m[3] + 1) : null;
+  const m = /^([A-Ga-g])([#b]?)(-?\d)$/.exec(s);
+  return m ? PC[m[1].toUpperCase()] + acc(m[2]) + 12 * (+m[3] + 1) : null;
 }
 const midiName = m => NAMES[m % 12] + (Math.floor(m / 12) - 1);
 export function parseChord(s) {
   const m = /^([A-G])([#b]?)([^/]*)(?:\/([A-G])([#b]?))?$/.exec(s);
-  if (!m || !(m[3] in CHORDS)) return null;
+  if (!m) return null;
+  m[3] = { M: '', maj: '', min: 'm', M7: 'maj7', min7: 'm7', '-7': 'm7', min9: 'm9', M9: 'maj9', sus: 'sus4', dom7: '7' }[m[3]] ?? m[3];
+  if (!Object.hasOwn(CHORDS, m[3])) return null;
   const root = (PC[m[1]] + acc(m[2]) + 12) % 12;
   return { name: s, root, bass: m[4] ? (PC[m[4]] + acc(m[5]) + 12) % 12 : root, iv: CHORDS[m[3]] };
 }
@@ -81,12 +83,12 @@ const near = (w, list) => {
   return best && best[0] <= 2 ? `did you mean "${best[1]}"?` : `use one of: ${[...list].join(' ')}`;
 };
 export function parse(text) {
-  const song = { title: 'untitled', bpm: 100, beats: 4, swing: 0, root: 0, scale: 'major', loudness: -14, voices: {}, sections: {}, play: null, cues: [], length: null, seed: 1 };
+  const song = { title: 'untitled', bpm: 100, beats: 4, swing: 0, root: 0, scale: 'major', loudness: -14, voices: Object.create(null), sections: Object.create(null), play: null, cues: [], length: null, seed: 1, loop: false, swing8: false, skip: 0 };
   for (const [k, v] of Object.entries(VOICES)) song.voices[k] = { ...v };
   let sec = null;
   const lines = text.replace(/\r/g, '').split('\n');
   lines.forEach((raw, i) => {
-    const n = i + 1, line = raw.replace(/(^|\s)\/\/.*$/, '').trim();
+    const n = i + 1, line = raw.replace(/(^|\s)\/\/.*$/, '').replace(/^\s*(#|```).*$/, '').trim();
     if (!line) return;
     const [w, ...restA] = line.split(/\s+/), rest = restA.join(' ');
     const number = (s, lo, hi, what) => {
@@ -96,15 +98,19 @@ export function parse(text) {
     };
     switch (w) {
       case 'title': song.title = rest.replace(/^"|"$/g, ''); return;
-      case 'bpm': song.bpm = number(rest, 30, 240, 'bpm'); return;
+      case 'tempo': case 'bpm': song.bpm = number(rest, 30, 240, 'bpm'); return;
       case 'beats': song.beats = number(rest, 2, 7, 'beats per bar'); if (song.beats % 1) throw new TuneError(n, 'beats per bar must be a whole number'); return;
-      case 'swing': song.swing = number(rest, 0, .6, 'swing'); return;
+      case 'swing':
+        song.swing = number(restA[0], 0, .6, 'swing'); song.swing8 = restA[1] === '8';
+        if (restA[1] && !['8', '16'].includes(restA[1])) throw new TuneError(n, `swing moves eighths or sixteenths, not "${restA[1]}"`, 'swing .3 8'); return;
+      case 'skip': song.skip = number(rest.replace(/s$/, ''), 0, 60, 'skip in seconds'); return;
+      case 'loop': if (!['on', 'off'].includes(rest)) throw new TuneError(n, 'loop is on or off'); song.loop = rest === 'on'; return;
       case 'seed': song.seed = number(rest, 0, 1e9, 'seed'); return;
       case 'loudness': song.loudness = number(rest, -30, -8, 'loudness (LUFS)'); return;
       case 'length': song.length = number(rest.replace(/s$/, ''), .1, 900, 'length in seconds'); return;
       case 'key': {
         const m = /^([A-G])([#b]?)\s*(\w+)?$/.exec(rest), sc = m && (m[3] || 'major');
-        if (!m || !(sc in SCALES)) throw new TuneError(n, `unknown key "${rest}"`, `write for example "key A minor". Scales: ${Object.keys(SCALES).join(' ')}`);
+        if (!m || !Object.hasOwn(SCALES, sc)) throw new TuneError(n, `unknown key "${rest}"`, `write for example "key A minor". Scales: ${Object.keys(SCALES).join(' ')}`);
         song.root = (PC[m[1]] + acc(m[2]) + 12) % 12; song.scale = sc; return;
       }
       case 'voice': {
@@ -112,14 +118,14 @@ export function parse(text) {
         if (!/^[a-z]\w*$/.test(name || '')) throw new TuneError(n, 'a voice needs a lowercase name', 'voice melody = lead cutoff=2000');
         let o = opts;
         if (o[0] === '=') {
-          if (!VOICES[o[1]]) throw new TuneError(n, `unknown sound "${o[1]}"`, near(o[1] || '', Object.keys(VOICES)));
-          if (VOICES[name] && name !== o[1]) throw new TuneError(n, `"${name}" is already a built-in sound`, 'pick a new name');
+          if (!Object.hasOwn(VOICES, o[1] || '')) throw new TuneError(n, `unknown sound "${o[1]}"`, near(o[1] || '', Object.keys(VOICES)));
+          if (Object.hasOwn(VOICES, name) && name !== o[1]) throw new TuneError(n, `"${name}" is already a built-in sound`, 'pick a new name');
           song.voices[name] = { ...VOICES[o[1]] }; o = o.slice(2);
         }
         if (!song.voices[name]) throw new TuneError(n, `unknown voice "${name}"`, `define it first: voice ${name} = lead`);
         for (const kv of o) {
           const [k, v] = kv.split('=');
-          if (!NUM[k]) throw new TuneError(n, `unknown setting "${k}"`, near(k, Object.keys(NUM)));
+          if (!Object.hasOwn(NUM, k)) throw new TuneError(n, `unknown setting "${k}"`, near(k, Object.keys(NUM)));
           song.voices[name][k] = number(v, ...NUM[k], k);
         }
         return;
@@ -144,12 +150,12 @@ export function parse(text) {
           const m = /^(\w+?)(?:x(\d+))?$/.exec(t);
           const name = song.sections[t] ? t : m && m[1];
           if (!song.sections[name]) throw new TuneError(n, `no section called "${t}"`, `put "play" last. Sections so far: ${Object.keys(song.sections).join(' ') || 'none'}`);
-          for (let k = 0; k < (song.sections[t] ? 1 : +(m[2] || 1)); k++) song.play.push(name);
+          for (let k = 0; k < (song.sections[t] ? 1 : +(m[2] || 1)); k++) { if (song.play.length >= 1000) throw new TuneError(n, 'play is limited to 1000 sections'); song.play.push(name); }
         }
         return;
       case 'cue': {
         const [at, name, ...o] = restA, c = { t: number((at || '').replace(/s$/, ''), 0, 900, 'cue time in seconds'), name, line: n, gain: 0, pitch: 0, len: 1, pan: 0 };
-        if (!SFX[name]) throw new TuneError(n, `unknown sound effect "${name}"`, near(name || '', Object.keys(SFX)));
+        if (!Object.hasOwn(SFX, name || '')) throw new TuneError(n, `unknown sound effect "${name}"`, near(name || '', Object.keys(SFX)));
         for (const kv of o) {
           const [k, v] = kv.split('='), lim = { gain: [-40, 12], pitch: [-36, 36], len: [.2, 6], pan: [-1, 1] }[k];
           if (!lim) throw new TuneError(n, `unknown cue setting "${kv}"`, 'use gain= pitch= len= pan=');
@@ -158,7 +164,7 @@ export function parse(text) {
         song.cues.push(c); return;
       }
     }
-    if (!sec) throw new TuneError(n, `"${w}" is not a command`, near(w, ['title', 'bpm', 'key', 'swing', 'beats', 'loudness', 'length', 'seed', 'voice', 'section', 'play', 'cue']));
+    if (!sec) throw new TuneError(n, `"${w}" is not a command`, near(w, ['title', 'bpm', 'key', 'swing', 'beats', 'loudness', 'length', 'loop', 'skip', 'seed', 'voice', 'section', 'play', 'cue']));
     if (w === 'chords') {
       const bars = restA.filter(x => x !== '|').map(b => b.split(',').map(c => {
         const ch = parseChord(c);
@@ -166,11 +172,13 @@ export function parse(text) {
         return ch;
       }));
       if (!bars.length) throw new TuneError(n, 'chords needs at least one chord');
-      sec.chords = bars; return;
+      sec.chords = bars; const from = raw.indexOf('chords') + 6; let c = from; bars.forEach((b, k) => { const word = restA.filter(x => x !== '|')[k]; c = raw.indexOf(word, c); let o = c; word.split(',').forEach((x, j) => { b[j].at = [n, o, x.length]; o += x.length + 1; }); c += word.length; });
+      return;
     }
     if (!song.voices[w]) throw new TuneError(n, `"${w}" is not a voice or a command`, near(w, [...Object.keys(song.voices), 'chords', 'section', 'play']));
     if (!rest) throw new TuneError(n, `"${w}" has nothing to play`);
-    sec.parts.push({ voice: w, src: rest, line: n });
+    const col = raw.indexOf(restA[0], raw.indexOf(w) + w.length), src = raw.slice(col).replace(/(^|\s)\/\/.*$/, '').trimEnd();
+    sec.parts.push({ voice: w, src, line: n, col });
   });
   const names = Object.keys(song.sections);
   if (!song.play) song.play = names;
@@ -183,17 +191,26 @@ const gridOf = (s, line) => {
   if (!g || /[^xXo.]/.test(g)) throw new TuneError(line, `bad rhythm "${s}"`, 'use x (hit) X (loud) o (soft) . (rest), 4 characters per beat, for example x...x...x...x...');
   return g;
 };
+const colsOf = (s, col) => [...s].flatMap((c, i) => (/[\s|]/.test(c) ? [] : [col + i])); // column of each step of a rhythm
 const VEL = { x: .8, X: 1, o: .45 };
 
+const MAX_NOTES = 50000, MAX_SECONDS = 900;
 export function schedule(song) {
   const beat = 60 / song.bpm, tracks = {}, warnings = [], marks = [];
   const scale = SCALES[song.scale].map(x => (x + song.root) % 12);
-  let t0 = 0;
-  const at = b => { // swing pushes every second sixteenth
-    const s = b * 4, k = Math.floor(s + 1e-6);
-    return (b + (k % 2 && Math.abs(s - k) < 1e-6 ? song.swing * .25 : 0)) * beat;
+  let t0 = -song.skip, count = 0;
+  const lasts = song.play.reduce((x, k) => x + song.sections[k].bars * song.beats * beat, 0);
+  if (lasts > MAX_SECONDS) throw new TuneError(1, `the song lasts ${Math.round(lasts)} seconds`, `stay under ${MAX_SECONDS}`);
+  const at = b => { // swing pushes every second sixteenth, or eighth
+    const div = song.swing8 ? 2 : 4, s = b * div, k = Math.floor(s + 1e-6);
+    return (b + (k % 2 && Math.abs(s - k) < 1e-6 ? song.swing / div : 0)) * beat;
   };
-  const add = (v, b, d, midi, vel, out) => (tracks[v] ||= []).push({ t: t0 + at(b), dur: d * beat, midi, vel, out });
+  const add = (v, b, d, midi, vel, out, src, by) => {
+    if (++count > MAX_NOTES) throw new TuneError(1, `more than ${MAX_NOTES} notes`, 'make the song shorter');
+    let t = t0 + at(b), dur = d * beat;
+    if (t < -1e-6) { dur += t; t = 0; if (dur < .1) return; } // cut off by skip
+    (tracks[v] ||= []).push({ t: Math.max(0, t), dur, midi, vel, out, src, by });
+  };
   let voicing = {};
   for (const name of song.play) {
     const s = song.sections[name], total = s.bars * song.beats;
@@ -220,64 +237,68 @@ export function schedule(song) {
     for (const p of s.parts) {
       const v = p.voice, kind = song.voices[v].kind, words = p.src.split(/\s+/);
       if (DRUMS.has(kind)) {
-        const g = gridOf(p.src, p.line);
-        for (let k = 0; k < total * 4; k++) { const c = g[k % g.length]; if (c !== '.') add(v, k / 4, .25, 60, VEL[c]); }
+        const g = gridOf(p.src, p.line), cols = colsOf(p.src, p.col);
+        for (let k = 0; k < total * 4; k++) { const c = g[k % g.length]; if (c !== '.') add(v, k / 4, .25, 60, VEL[c], false, [p.line, cols[k % g.length], 1]); }
         continue;
       }
       const mode = words[0], arg = words.slice(1).join(' ');
       if (['hold', 'stab', 'arp', 'root', 'walk'].includes(mode)) {
         if (!spans.length) throw new TuneError(p.line, `"${mode}" follows the chords, but section "${name}" has none`, 'add a line such as: chords Am F C G');
-        if (mode === 'hold') for (const x of spans) voiced(v, x.ch).forEach((m, i) => add(v, x.b, x.d, m, .75 - i * .02));
+        const word = [p.line, p.col, mode.length];
+        if (mode === 'hold' && arg) throw new TuneError(p.line, `"hold" takes nothing after it, got "${arg}"`, `sound settings go on their own line: voice ${v} ${/=/.test(arg) ? arg : 'cutoff=900'}`);
+        if (mode === 'hold') for (const x of spans) voiced(v, x.ch).forEach((m, i) => add(v, x.b, x.d, m, .75 - i * .02, false, word, x.ch.at));
         else if (mode === 'arp') {
-          const [dir = 'up', div = '8'] = words.slice(1), step = 4 / +div;
-          if (!['up', 'down', 'updown', 'random'].includes(dir) || !['4', '8', '12', '16'].includes(div)) throw new TuneError(p.line, `bad arp "${arg}"`, 'arp up|down|updown|random 4|8|12|16');
+          const [dir = 'up', div = '8', extra] = words.slice(1), step = 4 / +div;
+          if (!['up', 'down', 'updown', 'random'].includes(dir) || !['4', '8', '12', '16'].includes(div) || extra) throw new TuneError(p.line, `bad arp "${arg}"`, 'arp up|down|updown|random 4|8|12|16');
           const r = rng(hash(v + name) + song.seed);
           for (const x of spans) {
             let ns = voiced(v, x.ch); ns = [...ns, ns[0] + 12];
             const seq = dir === 'up' ? ns : dir === 'down' ? [...ns].reverse() : [...ns, ...ns.slice(1, -1).reverse()];
             const cnt = Math.round(x.d / step);
-            for (let k = 0; k < cnt; k++) add(v, x.b + k * step, step * .95, dir === 'random' ? ns[Math.floor(r() * ns.length)] : seq[k % seq.length], k % 4 ? .62 : .85);
+            for (let k = 0; k < cnt; k++) add(v, x.b + k * step, step * .95, dir === 'random' ? ns[Math.floor(r() * ns.length)] : seq[k % seq.length], k % 4 ? .62 : .85, false, word, x.ch.at);
           }
         } else {
-          const g = gridOf(arg || (mode === 'walk' ? 'x...x...x...x...' : 'x...............'), p.line);
+          const g = gridOf(arg || (mode === 'walk' ? 'x...x...x...x...' : 'x...............'), p.line), cols = arg ? colsOf(p.src.slice(p.src.indexOf(words[1], mode.length)), p.col + p.src.indexOf(words[1], mode.length)) : null;
           for (let k = 0; k < total * 4; k++) {
             const c = g[k % g.length]; if (c === '.') continue;
             let d = 1; while (k + d < total * 4 && g[(k + d) % g.length] === '.' && d < 16) d++;
-            const x = chordAt(k / 4), low = (pc) => { let m = song.voices[v].center - 5; while (((m % 12) + 12) % 12 !== pc) m++; return m; };
+            const x = chordAt(k / 4), src = cols ? [p.line, cols[k % g.length], 1] : word, low = (pc) => { let m = song.voices[v].center - 5; while (((m % 12) + 12) % 12 !== pc) m++; return m; };
             const len = Math.min(d / 4, x.b + x.d - k / 4);
-            if (mode === 'stab') voiced(v, x.ch).forEach(m => add(v, k / 4, Math.min(len, .5) * .9, m, VEL[c]));
-            else if (mode === 'root') add(v, k / 4, len * .92, low(x.ch.bass), VEL[c]);
+            if (mode === 'stab') voiced(v, x.ch).forEach(m => add(v, k / 4, Math.min(len, .5) * .9, m, VEL[c], false, src, x.ch.at));
+            else if (mode === 'root') add(v, k / 4, len * .92, low(x.ch.bass), VEL[c], false, src, x.ch.at);
             else {
               const q = Math.round((k / 4 - x.b)) % 4, tones = [x.ch.bass, (x.ch.root + x.ch.iv[1]) % 12, (x.ch.root + 7) % 12];
               const nx = spans[(spans.indexOf(x) + 1) % spans.length];
-              add(v, k / 4, len * .92, q === 3 && x.d >= 4 ? low(nx.ch.bass) + (low(nx.ch.bass) > low(x.ch.bass) ? -1 : 1) : low(tones[q % 3]), VEL[c]);
+              add(v, k / 4, len * .92, q === 3 && x.d >= 4 ? low(nx.ch.bass) + (low(nx.ch.bass) > low(x.ch.bass) ? -1 : 1) : low(tones[q % 3]), VEL[c], false, src, x.ch.at);
             }
           }
         }
         continue;
       }
       // written melody: A4:1.5 is a note and its length in beats, - is a rest, | checks the bar
-      const toks = p.src.match(/\[[^\]]*\](?::[\d.]+)?|\S+/g); let b = 0; const evs = [];
-      for (const tk of toks) {
+      let b = 0; const evs = [];
+      for (const found of p.src.matchAll(/\[[^\]]*\](?::[\d.]+[?!]?)?|\S+/g)) {
+        const tk = found[0].replace(/^([^:]+?)(:[\d.]+)([?!])$/, '$1$3$2'), where = [p.line, p.col + found.index, found[0].length];
         if (tk === '|') {
           const off = b % song.beats;
           if (off > 1e-6 && song.beats - off > 1e-6) throw new TuneError(p.line, `the bar before this "|" has ${+off.toFixed(3)} beats, not ${song.beats}`, 'lengths are in beats: C5:1 is a quarter note, C5:.5 an eighth');
           continue;
         }
         const m = /^(\[[^\]]*\]|[^:]+)(?::([\d.]+))?$/.exec(tk), len = m && m[2] !== undefined ? +m[2] : 1;
+        if (m && len < 1 / 64) throw new TuneError(p.line, `"${tk}" is too short`, 'the shortest note is 1/64 of a beat');
         if (!m || !(len > 0)) throw new TuneError(p.line, `cannot read "${tk}"`, 'write notes like A4:1.5, rests like -:1, chords like [A3 C4 E4]:2');
         if (m[1] !== '-') for (const q of m[1].replace(/[[\]]/g, '').trim().split(/\s+/)) {
           const soft = q.endsWith('?'), loud = q.endsWith('!'), midi = noteToMidi(q.replace(/[?!]$/, ''));
-          if (midi === null) throw new TuneError(p.line, `"${q}" is not a note`, 'write a letter, optional # or b, and an octave: F#4. Or use hold, stab, arp, root, walk');
+          if (midi === null) throw new TuneError(p.line, `"${q}" is not a note`, 'write a letter, optional # or b, and an octave, with ? for soft or ! for loud: F#4?:1. Or use hold, stab, arp, root, walk');
           const x = spans.length ? chordAt(b % total) : null;
           const out = !scale.includes(midi % 12) && !(x && x.ch.iv.some(i => (x.ch.root + i) % 12 === midi % 12));
-          evs.push({ b, len, midi, vel: soft ? .5 : loud ? 1 : .8, out });
+          evs.push({ b, len, midi, vel: soft ? .5 : loud ? 1 : .8, out, where });
         }
         b += len;
       }
       if (b > total + 1e-6) throw new TuneError(p.line, `this part is ${+b.toFixed(3)} beats, but section "${name}" is ${total}`, `cut it, or make the section ${Math.ceil(b / song.beats)} bars`);
       if (Math.abs(total / b - Math.round(total / b)) > 1e-6) warnings.push(`line ${p.line}: ${v} is ${+b.toFixed(3)} beats and does not repeat evenly in ${total}`);
-      for (let o = 0; o < total - 1e-6; o += b) for (const e of evs) if (o + e.b < total - 1e-6) add(v, o + e.b, Math.min(e.len, total - o - e.b) * .96, e.midi, e.vel, e.out);
+      for (let o = 0; o < total - 1e-6; o += b) for (const e of evs) if (o + e.b < total - 1e-6) add(v, o + e.b, Math.min(e.len, total - o - e.b) * .96, e.midi, e.vel, e.out, e.where);
     }
     t0 += total * beat;
   }
@@ -305,9 +326,9 @@ function synthNote(v, e, L, R, rand) {
   const write = (len, fn) => { const n = Math.min(Math.floor(len * SR), L.length - i0); for (let i = 0; i < n; i++) { const w = fadeEnd(i, n), o = fn(i / SR, i); L[i0 + i] += o[0] * g0 * w; R[i0 + i] += o[1] * g0 * w; } };
   const o = [0, 0], mono = x => { o[0] = o[1] = x; return o; };
   const saws = (n, det, spread) => {
-    const os = []; for (let k = 0; k < n; k++) { const u = n > 1 ? k / (n - 1) * 2 - 1 : 0; os.push({ p: rand(), dt: f * 2 ** (u * det / 1200) / SR, l: Math.sqrt((1 - u * spread) / 2), r: Math.sqrt((1 + u * spread) / 2) }); }
+    const os = []; for (let k = 0; k < n; k++) { const u = n > 1 ? k / (n - 1) * 2 - 1 : 0; os.push({ p: rand(), dt: f * 2 ** (u * det / 1200) / SR, d0: f * 2 ** (u * det / 1200) / SR, l: Math.sqrt((1 - u * spread) / 2), r: Math.sqrt((1 + u * spread) / 2) }); }
     const k = 1 / Math.sqrt(n);
-    return () => { let l = 0, r = 0; for (const x of os) { const y = (2 * x.p - 1 - blep(x.p, x.dt)) * k; l += y * x.l; r += y * x.r; x.p += x.dt; if (x.p >= 1) x.p -= 1; } o[0] = l; o[1] = r; };
+    return bend => { let l = 0, r = 0; for (const x of os) { if (bend) x.dt = x.d0 * bend; const y = (2 * x.p - 1 - blep(x.p, x.dt)) * k; l += y * x.l; r += y * x.r; x.p += x.dt; if (x.p >= 1) x.p -= 1; } o[0] = l; o[1] = r; };
   };
   const { kind, cutoff, attack, release: rel } = v;
   if (kind === 'pad' || kind === 'strings') {
@@ -317,9 +338,10 @@ function synthNote(v, e, L, R, rand) {
       const env = adsr(t, e.dur, a, 1.5, .85, rel); o[0] = fl.run(o[0]) * env * 1.2; o[1] = fr.run(o[1]) * env * 1.2; return o;
     });
   } else if (kind === 'lead') {
-    const src = saws(3, 7, .5), fl = new Svf(), fr = new Svf();
+    const src = saws(3, 7, .5), fl = new Svf(), fr = new Svf(); let bend = 1;
     write(e.dur + rel, (t, i) => {
-      src(); if (i % 16 === 0) { const c = cutoff * (.45 + .9 * Math.exp(-t / .16)) + f; fl.set(c, 1.1); fr.set(c, 1.1); }
+      if (i % 16 === 0) bend = 1 + .007 * Math.sin(TAU * 5.1 * t) * clamp((t - .25) / .3, 0, 1); // vibrato on held notes
+      src(bend); if (i % 16 === 0) { const c = cutoff * (.45 + .9 * Math.exp(-t / .16)) * (.55 + .56 * e.vel) + f; fl.set(c, 1.1); fr.set(c, 1.1); }
       const env = adsr(t, e.dur, attack, .3, .7, rel); o[0] = fl.run(o[0]) * env; o[1] = fr.run(o[1]) * env; return o;
     });
   } else if (kind === 'square') {
@@ -374,12 +396,13 @@ function synthNote(v, e, L, R, rand) {
   } else drumHit(kind, e, write, mono, rand);
 }
 function drumHit(kind, e, write, mono, rand) {
+  const tune = 1 + (rand() - .5) * .02, len = 1 + (rand() - .5) * .16, hard = .7 + .3 * e.vel; // no two hits are the same
   const nz = () => rand() * 2 - 1, f1 = new Svf(), f2 = new Svf();
-  if (kind === 'kick') { let p = 0; write(.5, t => { p += (47 + 150 * Math.exp(-t / .028) + 500 * Math.exp(-t / .004)) / SR; return mono(Math.tanh(Math.sin(TAU * p) * 1.7) * Math.exp(-t / .16) * Math.min(1, t / .0008) * 1.05); }); }
-  else if (kind === 'snare') { f1.set(1500, .7); f2.set(8500, .7); let p = 0; write(.32, t => { p += (180 + 90 * Math.exp(-t / .018)) / SR; f1.run(nz()); return mono(Math.tanh(Math.sin(TAU * p) * .75 * Math.exp(-t / .07) + f2.run(f1.hp) * .95 * Math.exp(-t / .075)) * 1.05); }); }
+  if (kind === 'kick') { let p = 0; write(.5, t => { p += (47 + 150 * Math.exp(-t / .028) + 500 * hard * Math.exp(-t / .004)) * tune / SR; return mono((Math.tanh(Math.sin(TAU * p) * 1.7) * Math.exp(-t / (.16 * len)) + nz() * .16 * hard * Math.exp(-t / .003)) * Math.min(1, t / .0008) * 1.05); }); }
+  else if (kind === 'snare') { f1.set(1500 * tune, .7); f2.set(9500 * hard, .7); let p = 0; write(.32, t => { p += (180 + 90 * Math.exp(-t / .018)) * tune / SR; f1.run(nz()); return mono(Math.tanh(Math.sin(TAU * p) * .75 * Math.exp(-t / .07) + f2.run(f1.hp) * .95 * Math.exp(-t / (.075 * len))) * 1.05); }); }
   else if (kind === 'clap') { f1.set(1350, 1.4); write(.35, t => { const b = t < .03 ? Math.exp(-(t % .01) / .0035) : Math.exp(-(t - .03) / .075); f1.run(nz()); return mono(f1.bp * b * 1.7); }); }
   else if (kind === 'hat' || kind === 'ohat' || kind === 'crash') {
-    const d = { hat: .032, ohat: .19, crash: .75 }[kind], fs = [205.3, 304.4, 369.6, 522.7, 540, 800].map(x => x * (kind === 'crash' ? 1.3 : 1.6)), ph = fs.map(() => rand()); f1.set(kind === 'crash' ? 4200 : 7800, .8);
+    const d = { hat: .032, ohat: .19, crash: .75 }[kind] * len * (.6 + .4 * hard), fs = [205.3, 304.4, 369.6, 522.7, 540, 800].map(x => x * (kind === 'crash' ? 1.3 : 1.6)), ph = fs.map(() => rand()); f1.set((kind === 'crash' ? 4200 : 7800) * tune, .8);
     write(d * 6, t => { let y = 0; for (let k = 0; k < 6; k++) { ph[k] = (ph[k] + fs[k] / SR) % 1; y += ph[k] < .5 ? 1 : -1; } f1.run(y / 6 * .55 + nz() * .75); return mono(f1.hp * Math.exp(-t / d) * Math.min(1, t / .0006)); });
   } else if (kind === 'shaker') { f1.set(6200, 1); write(.12, t => { f1.run(nz()); return mono(f1.bp * 1.6 * Math.min(1, t / .014) * Math.exp(-t / .03)); }); }
   else if (kind === 'rim') write(.09, t => mono((Math.sin(TAU * 1720 * t) * .7 + Math.sin(TAU * 510 * t) * .5 + nz() * .2 * Math.exp(-t / .002)) * Math.exp(-t / .014)));
@@ -455,13 +478,15 @@ function limit(L, R, ceil) { // look-ahead limiter: gain is ready before the pea
   for (let i = 0; i < N; i++) { e = m[i] < e ? m[i] : m[i] + (e - m[i]) * rel; s += e - box[bi]; box[bi] = e; bi = (bi + 1) % la; const k = Math.min(s / la, g[i]); most = Math.min(most, k); L[i] *= k; R[i] *= k; }
   return -toDb(most);
 }
+const peakOf = (L, R) => { let p = 0; for (let i = 0; i < L.length; i++) p = Math.max(p, Math.abs(L[i]), Math.abs(R[i])); return p; };
 const rms = (L, R) => { let s = 0; for (let i = 0; i < L.length; i++) s += L[i] * L[i] + R[i] * R[i]; return Math.sqrt(s / (2 * L.length || 1)); };
 
 export function render(text, opt = {}) {
   const song = typeof text === 'string' ? parse(text) : text, sch = schedule(song);
   const cueEnd = Math.max(0, ...song.cues.map(c => c.t + SFX[c.name].d * c.len * (1 - (LEAD[c.name] || 0))));
-  const dur = song.length ?? Math.max(sch.end ? sch.end + 2.5 : 0, cueEnd + .3), N = Math.ceil(dur * SR);
-  const mL = new Float32Array(N), mR = new Float32Array(N), rL = new Float32Array(N), rR = new Float32Array(N), dL = new Float32Array(N), dR = new Float32Array(N);
+  if (song.loop && !sch.end) throw new TuneError(1, 'loop needs a section');
+  const full = song.loop ? sch.end + 3 : song.length ?? Math.max(sch.end ? sch.end + 2.5 : 0, cueEnd + .3);
+  let N = Math.ceil(full * SR), dur = full, mL = new Float32Array(N), mR = new Float32Array(N); const rL = new Float32Array(N), rR = new Float32Array(N), dL = new Float32Array(N), dR = new Float32Array(N);
   const duck = new Float32Array(N);
   for (const [v, evs] of Object.entries(sch.tracks)) if (song.voices[v].kind === 'kick') for (const e of evs) { const a = Math.round(e.t * SR); for (let i = 0; i < SR * .3 && a + i < N; i++) duck[a + i] = Math.max(duck[a + i], Math.exp(-i / SR / .09) * Math.min(1, i / 120) * e.vel); }
   const secGain = new Float32Array(N).fill(1);
@@ -472,17 +497,19 @@ export function render(text, opt = {}) {
     for (const e of evs) { if (e.t >= dur) continue; const j = (rand() - .5) * (DRUMS.has(v.kind) ? .003 : .008); synthNote(v, { ...e, t: Math.max(0, e.t + j), vel: clamp(e.vel * (1 + (rand() - .5) * .12), 0, 1) }, L, R, rand); }
     const g = db(v.gain), a = (v.pan + 1) * Math.PI / 4, gl = Math.cos(a) * Math.SQRT2 * g, gr = Math.sin(a) * Math.SQRT2 * g;
     for (let i = 0; i < N; i++) { const k = secGain[i] * (1 - v.duck * duck[i]); L[i] *= gl * k; R[i] *= gr * k; mL[i] += L[i]; mR[i] += R[i]; rL[i] += L[i] * v.reverb; rR[i] += R[i] * v.reverb; dL[i] += L[i] * v.delay; dR[i] += R[i] * v.delay; }
-    info[name] = { notes: evs.length, level: rms(L, R), low: Math.min(...evs.map(e => e.midi)), high: Math.max(...evs.map(e => e.midi)), drum: DRUMS.has(v.kind), out: evs.filter(e => e.out).length };
+    info[name] = { notes: evs.length, level: rms(L, R), peak: peakOf(L, R), low: evs.reduce((x, e) => Math.min(x, e.midi), 999), high: evs.reduce((x, e) => Math.max(x, e.midi), 0), drum: DRUMS.has(v.kind), out: evs.filter(e => e.out).length };
     if (opt.stems) stems[name] = [L, R];
   }
-  if (song.cues.length) { const L = new Float32Array(N), R = new Float32Array(N); for (const [i, c] of song.cues.entries()) renderCue(c, L, R, song.seed + i); for (let i = 0; i < N; i++) { mL[i] += L[i]; mR[i] += R[i]; rL[i] += L[i] * .12; rR[i] += R[i] * .12; } if (opt.stems) stems.cues = [L, R]; info.cues = { notes: song.cues.length, level: rms(L, R), drum: true, out: 0 }; }
+  if (song.cues.length) { const L = new Float32Array(N), R = new Float32Array(N); for (const [i, c] of song.cues.entries()) renderCue(c, L, R, song.seed + i); for (let i = 0; i < N; i++) { mL[i] += L[i]; mR[i] += R[i]; rL[i] += L[i] * .12; rR[i] += R[i] * .12; } if (opt.stems) stems.cues = [L, R]; info.cues = { notes: song.cues.length, level: rms(L, R), peak: peakOf(L, R), drum: true, out: 0 }; }
   const [pL, pR] = pingpong(dL, dR, 60 / song.bpm * .75); for (let i = 0; i < N; i++) { mL[i] += pL[i]; mR[i] += pR[i]; rL[i] += pL[i] * .25; rR[i] += pR[i] * .25; }
   const [vL, vR] = reverb(rL, rR); const hL = new Svf(), hR = new Svf(); hL.set(26, .7); hR.set(26, .7);
   for (let i = 0; i < N; i++) { hL.run(mL[i] + vL[i]); hR.run(mR[i] + vR[i]); mL[i] = hL.hp; mR[i] = hR.hp; }
+  const wrap = x => { const n = Math.round(sch.end * SR), y = x.slice(0, n); for (let i = n; i < x.length; i++) y[i - n] += x[i]; return y; };
+  if (song.loop) { mL = wrap(mL); mR = wrap(mR); N = mL.length; dur = N / SR; for (const k in stems) stems[k] = stems[k].map(wrap); } // the tail plays over the start
   // loudness, then limiter, twice: limiting changes the loudness a little
   let reduced = 0; const oL = Float32Array.from(mL), oR = Float32Array.from(mR); let gain = db(song.loudness - lufs(mL, mR));
   for (let pass = 0; pass < 2; pass++) { for (let i = 0; i < N; i++) { mL[i] = oL[i] * gain; mR[i] = oR[i] * gain; } reduced = limit(mL, mR, db(-1.2)); gain *= db(clamp(song.loudness - lufs(mL, mR), -6, 3)); }
-  const tail = Math.min(N, Math.round(.02 * SR)); for (let i = 0; i < tail; i++) { mL[N - 1 - i] *= i / tail; mR[N - 1 - i] *= i / tail; }
+  const tail = song.loop ? 0 : Math.min(N, Math.round(.02 * SR)); for (let i = 0; i < tail; i++) { mL[N - 1 - i] *= i / tail; mR[N - 1 - i] *= i / tail; }
   return { L: mL, R: mR, song, sch, dur, stems, report: listen(mL, mR, song, sch, info, reduced, dur) };
 }
 
@@ -492,14 +519,24 @@ function bands(L, R) {
   for (let i = 0; i < L.length; i++) { const x = (L[i] + R[i]) * .5; a.run(x); e.low += a.lp ** 2; b.run(a.hp); e.mid += b.lp ** 2; e.high += b.hp ** 2; }
   const t = e.low + e.mid + e.high || 1; for (const k in e) e[k] = Math.round(e[k] / t * 1000) / 10; return e;
 }
+function clashes(sch) { // a semitone held together by two tracks usually sounds like a mistake
+  const all = Object.entries(sch.tracks).flatMap(([v, evs]) => evs.filter(e => e.src && e.dur > .3).map(e => ({ ...e, v }))).sort((a, b) => a.t - b.t);
+  const hits = [];
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length && all[j].t < all[i].t + all[i].dur - .3; j++) {
+    const a = all[i], b = all[j]; if (a.v !== b.v && Math.abs(a.midi - b.midi) === 1 && !(a.by && b.by)) hits.push([a, b]);
+  }
+  if (!hits.length) return null;
+  const [a, b] = hits[0]; return `${a.v} ${midiName(a.midi)} and ${b.v} ${midiName(b.midi)} rub a semitone apart at ${b.t.toFixed(1)}s${hits.length > 1 ? `, and ${hits.length - 1} more like it` : ''}. Fine if you meant the tension`;
+}
 function listen(L, R, song, sch, info, reduced, dur) {
   let peak = 0, lr = 0, ll = 0, rr = 0; for (let i = 0; i < L.length; i++) { peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i])); lr += L[i] * R[i]; ll += L[i] ** 2; rr += R[i] ** 2; }
   const notes = [...sch.warnings], loud = lufs(L, R), b = bands(L, R), corr = lr / Math.sqrt(ll * rr || 1), tr = {};
-  const top = Math.max(...Object.values(info).map(x => x.level), 1e-9);
+  const top = Math.max(...Object.values(info).map(x => x.level), 1e-9), topPeak = Math.max(...Object.values(info).map(x => x.peak), 1e-9);
   for (const [k, x] of Object.entries(info)) {
     const rel = toDb(x.level / top); tr[k] = { notes: x.notes, level_db: +rel.toFixed(1), ...(x.drum ? {} : { range: `${midiName(x.low)}-${midiName(x.high)}` }) };
     if (x.out) notes.push(`${k}: ${x.out} of ${x.notes} notes are outside ${NAMES[song.root]} ${song.scale} and the chord. Fine if you meant it`);
-    if (!x.drum && rel < -30) notes.push(`${k} is ${Math.round(-rel)} dB under the loudest track, probably inaudible. Raise its gain`);
+    const under = x.drum ? toDb(x.peak / topPeak) : rel; // drums and effects are short, so compare their peaks
+    if (under < -30) notes.push(`${k} is ${Math.round(-under)} dB under the loudest track, probably inaudible. Raise its gain`);
   }
   const pitched = Object.keys(info).filter(k => !info[k].drum);
   if (pitched.length && b.low > 78) notes.push(`${b.low}% of the energy is under 200 Hz. Boomy on headphones, silent on phones. Lower bass, sub or kick`);
@@ -509,8 +546,9 @@ function listen(L, R, song, sch, info, reduced, dur) {
   if (reduced > 7) notes.push(`the limiter is cutting ${reduced.toFixed(1)} dB on peaks. Lower drums, or use loudness -16`);
   if (corr < 0) notes.push('left and right cancel out: parts vanish on a phone speaker');
   if (Math.abs(loud - song.loudness) > 1.5) notes.push(`loudness landed at ${loud.toFixed(1)}, target was ${song.loudness}`);
+  const clash = clashes(sch); if (clash) notes.push(clash);
   if (sch.marks.length > 3 && new Set(sch.marks.map(m => m.name)).size === 1) notes.push('the same section plays the whole time. Add a second one so it goes somewhere');
-  return { title: song.title, seconds: +dur.toFixed(2), bpm: song.bpm, key: `${NAMES[song.root]} ${song.scale}`, loudness_lufs: +loud.toFixed(1), peak_db: +toDb(peak).toFixed(1), balance_percent: b, sections: sch.marks.map(m => `${m.name}@${+m.t.toFixed(2)}s`), tracks: tr, check: notes };
+  return { title: song.title, seconds: +dur.toFixed(2), bpm: song.bpm, key: `${NAMES[song.root]} ${song.scale}`, loudness_lufs: +loud.toFixed(1), peak_db: +toDb(peak).toFixed(1), balance_percent: b, sections: sch.marks.map(m => `${m.name}@${+Math.max(0, m.t).toFixed(2)}s`), tracks: tr, check: notes };
 }
 export function formatReport(r) {
   const w = Math.max(...Object.keys(r.tracks).map(k => k.length), 4);
@@ -546,7 +584,7 @@ export function midi(song, sch) {
 const PALETTE = [[255, 107, 74], [255, 196, 61], [74, 201, 163], [89, 157, 255], [196, 120, 255], [255, 130, 178], [150, 214, 90], [120, 216, 232]];
 export function painter(out, W, H) {
   const { sch, song, L, R } = out, names = Object.keys(sch.tracks), pit = names.filter(n => !DRUMS.has(song.voices[n].kind)), dr = names.filter(n => DRUMS.has(song.voices[n].kind));
-  const all = pit.flatMap(n => sch.tracks[n].map(e => e.midi)), lo = Math.min(...all, 60) - 2, hi = Math.max(...all, 61) + 2;
+  const all = pit.flatMap(n => sch.tracks[n].map(e => e.midi)), lo = all.reduce((a, b) => Math.min(a, b), 60) - 2, hi = all.reduce((a, b) => Math.max(a, b), 61) + 2;
   const win = 6, x0 = W * .3, pps = W / win, rowH = Math.max(5, Math.round(H * .028)), drumTop = H - Math.round(H * .06) - dr.length * rowH, top = Math.round(H * .08), nh = Math.max(3, (drumTop - top - H * .03) / (hi - lo));
   const evs = names.flatMap(n => sch.tracks[n].map(e => ({ ...e, n, c: PALETTE[names.indexOf(n) % PALETTE.length], y: dr.includes(n) ? drumTop + dr.indexOf(n) * rowH : top + (hi - e.midi) * nh, h: dr.includes(n) ? rowH - 2 : nh - 1, d: dr.includes(n) ? .07 : e.dur }))).sort((a, b) => a.t - b.t);
   return t => {
@@ -566,12 +604,104 @@ export function painter(out, W, H) {
   };
 }
 
+/* ---------- scoring a silent video ---------- */
+// Each mood: a bpm range, a key, two chord loops, two four-bar tunes and the parts that play them
+export const MOODS = {
+  upbeat: { bpm: [108, 128], key: 'G major', a: 'Gmaj7 Em7 Cadd9 D6', b: 'Cadd9 D6 Em7 G',
+    voices: 'voice hook = pluck gain=-3 reverb=.3\nvoice comp = guitar gain=-10 pan=-.3', intro: ['shaker x.o.x.o.x.o.x.o.', 'keys stab x.....x...x.....'],
+    full: ['kick x...x...x...x...', 'clap ....x.......x...', 'hat ..x...x...x...x.', 'bass root x..x..x...x.x...', 'keys stab x.....x...x.....', 'comp stab ..x...x...x...x.'],
+    tune: ['hook', ['B4:.5 D5:.5 E5:1 -:2', '-:2 G5:.5 E5:.5 D5:1', 'E5:1.5 D5:.5 C5:1 -:1', 'A4:.5 B4:.5 D5:2 -:1'], ['E5:.5 G5:.5 A5:1 G5:.5 E5:.5 -:1', 'F#5:1.5 E5:.5 D5:2', 'B5:1 G5:1 E5:1 -:1', 'D5:.5 E5:.5 G5:2 -:1']] },
+  calm: { bpm: [70, 88], key: 'D major', a: 'Dmaj9 Bm7 Gmaj7 A7sus4', b: 'Gmaj7 A6 F#m7 Bm7',
+    voices: 'voice soft = piano reverb=.45 gain=-12', intro: ['pad hold'],
+    full: ['kick x.......o.......', 'rim ....o.......o...', 'shaker o.o.o.o.o.o.o.o.', 'bass root x.....x...x.....', 'pad hold', 'guitar arp updown 8'],
+    tune: ['soft', ['F#5:2 -:2', '-:1 D5:1 F#5:1 -:1', 'B4:2 D5:1 -:1', 'E5:3 -:1'], ['D5:1 F#5:1 A5:2', 'E5:1.5 C#5:.5 E5:2', 'C#5:2 A4:1 -:1', 'D5:3 -:1']] },
+  dark: { bpm: [84, 104], key: 'C minor', a: 'Cm9 Abmaj7 Fm9 Gm7', b: 'Abmaj7 Bb Cm9 Cm9',
+    voices: 'voice pulse = bass cutoff=1500 gain=-12\nvoice glass = bell gain=-16 delay=.4', intro: ['pad hold', 'pulse root x.x.x.x.x.x.x.x.'],
+    full: ['kick x.....x.x.......', 'snare ....x.......x...', 'hat x.x.x.x.x.x.x.x.', 'pulse root x.x.x.x.x.x.x.x.', 'pad hold', 'strings hold'],
+    tune: ['glass', ['G5:2 -:2', '-:4', 'Eb5:1 C5:1 -:2', '-:4'], ['C6:2 Bb5:1 G5:1', 'F5:3 -:1', 'Eb5:1 G5:1 C6:2', '-:4']] },
+  playful: { bpm: [116, 138], key: 'C major', a: 'C Am F G', b: 'F G Em Am',
+    voices: 'voice toy = square gain=-15 reverb=.2\nvoice tick2 = pluck gain=-9 pan=.3', intro: ['tick2 arp up 8', 'shaker o...o...o...o...'],
+    full: ['kick x...x...x...x...', 'snare ....x.......x..o', 'hat x.x.x.x.x.x.x.x.', 'bass root x...x.x.x...x.x.', 'tick2 arp up 8', 'keys stab ..x...x...x...x.'],
+    tune: ['toy', ['E5:.5 -:.5 G5:.5 -:.5 C5:1 -:1', '-:2 E5:.5 D5:.5 C5:1', 'A4:.5 -:.5 C5:.5 -:.5 F5:1 -:1', 'D5:1 B4:1 -:2'], ['A5:.5 F5:.5 C5:1 -:2', 'B5:.5 G5:.5 D5:1 -:2', 'G5:1 E5:1 B4:1 -:1', 'C5:.5 E5:.5 A5:2 -:1']] },
+  epic: { bpm: [80, 100], key: 'D minor', a: 'Dm Bb F C', b: 'Bb C Dm F',
+    voices: 'voice brass = lead cutoff=2400 attack=.05 gain=-13 delay=.05 reverb=.4\nvoice low = strings center=48 gain=-17', intro: ['low hold', 'strings arp updown 16'],
+    full: ['kick X.....x.X.......', 'tom ....x..x....x.xx', 'crash x...............................................................', 'bass root x...x...x...x...', 'low hold', 'strings arp updown 16'],
+    tune: ['brass', ['-:4', '-:4', '-:4', '-:4'], ['D5:1.5 F5:.5 D5:2', 'E5:1.5 G5:.5 E5:2', 'F5:1 A5:1 D6:2', 'C6:3 -:1']] },
+};
+export function compose({ seconds, cuts = [], mood = 'upbeat', title = 'Soundtrack' }) {
+  const m = Object.hasOwn(MOODS, mood) ? MOODS[mood] : null; if (!m) throw new Error(`unknown mood "${mood}". Use one of: ${Object.keys(MOODS).join(' ')}`);
+  if (!(seconds >= 2 && seconds <= 600)) throw new Error('the video must last from 2 seconds to 10 minutes');
+  const hits = cuts.map(c => (typeof c === 'number' ? { t: c, w: 1 } : c)).filter(c => c.t > .25 && c.t < seconds - .25).sort((a, b) => a.t - b.t);
+  // the main cut is where the music opens up: a strong one in the middle of the video
+  const mid = hits.filter(c => c.t > seconds * .2 && c.t < seconds * .7), main = mid.length ? mid.reduce((a, b) => (b.w * (1 - Math.abs(b.t / seconds - .42)) > a.w * (1 - Math.abs(a.t / seconds - .42)) ? b : a)) : null;
+  let best = null; // a bar always starts on the main cut. Pick the bpm that also puts beats near the other cuts
+  for (let bpm = m.bpm[0]; bpm <= m.bpm[1] + 1e-9; bpm = Math.round((bpm + .1) * 10) / 10) {
+    const beat = 60 / bpm, from = main ? main.t : 0, off = (t, g) => Math.abs((t - from) / g - Math.round((t - from) / g)) * g;
+    const cost = hits.reduce((x, c) => x + off(c.t, beat / 2) * c.w, 0) + (main ? off(0, beat) * 2 + off(0, beat * 4) * .3 : off(seconds, beat * 4) * 3);
+    if (!best || cost < best.cost - 1e-9) best = { bpm, cost };
+  }
+  const bpm = best.bpm, bar = 240 / bpm, n1 = main ? Math.max(1, Math.ceil(main.t / bar - .01)) : seconds / bar > 5 ? 2 : 0, skip = main ? Math.max(0, n1 * bar - main.t) : 0;
+  const bars = Math.max(n1 + 1, Math.ceil((seconds + skip) / bar - .02));
+  const end = bars - n1 >= 4 ? 1 : 0, parts = []; let left = bars - n1 - end, k = 0;
+  const line = (tune, n) => { const x = Array.from({ length: n }, (_, i) => tune[i % 4]); return `  ${m.tune[0]} ${x.join(' | ')}`; };
+  const section = (name, n, chords, lines, tune, opt = '') => { parts.push(`section ${name} ${n}${opt}\n  chords ${chords}\n${lines.map(l => `  ${l}`).join('\n')}${tune && !tune.every(x => x === '-:4') ? `\n${line(tune, n)}` : ''}`); };
+  if (n1) section('intro', n1, m.a, m.intro, n1 > 2 ? m.tune[1] : null);
+  while (left > 0) { const n = left > 11 ? 8 : left; section(`part${++k}`, n, k % 2 ? m.b : m.a, m.full, k % 2 ? m.tune[2] : m.tune[1], ' gain=1'); left -= n; }
+  if (end) section('finish', 1, m.a.split(' ')[0], [m.full[0].split(' ')[0] === 'kick' ? 'kick X...............' : m.full[0], 'crash x...............', 'bass root x...............', 'pad hold']);
+  const cue = []; let side = -1, last = -9;
+  for (const c of hits) {
+    if (c === main) { cue.push(`cue ${c.t} riser gain=-6 len=${+clamp(c.t / 2 * .9, .3, 1).toFixed(2)}`, `cue ${c.t} impact gain=-2`); last = c.t; continue; }
+    if (c.t - last < .3) continue; // cuts this close would only blur
+    last = c.t; cue.push(c === hits[hits.length - 1] && hits.length > 2 ? `cue ${c.t} impact gain=-6 pitch=5\ncue ${c.t} shimmer gain=-5` : `cue ${c.t} ${c.w > .5 ? 'whoosh' : 'swipe'} gain=-4 pan=${side * .4}`); side = -side;
+  }
+  return `// Written by "tunesmith score". Change anything, then render it again.\ntitle ${title}\nbpm ${bpm}\nkey ${m.key}\nlength ${+seconds.toFixed(3)}\n${skip > .0005 ? `skip ${+skip.toFixed(4)}\n` : ''}${m.voices}\n\n${parts.join('\n\n')}\n${cue.length ? `\n// one sound on each cut\n${cue.join('\n')}\n` : ''}`;
+}
+const tool = async (cmd, args, raw) => {
+  const { spawn } = await import('node:child_process');
+  return new Promise((ok, no) => { const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] }), o = [], e = []; p.stdout.on('data', d => o.push(d)); p.stderr.on('data', d => e.push(d)); p.on('error', () => no(new Error(`${cmd} is missing. Install ffmpeg first`))); p.on('close', c => (c ? no(new Error(`${cmd} could not read this video: ${Buffer.concat(e).toString().trim().split('\n').pop().slice(0, 200)}`)) : ok(raw ? Buffer.concat(o) : Buffer.concat(o).toString()))); });
+};
+export async function watch(file) { // length, sound and cuts of a video
+  const path = await import('node:path'), url = `file:${path.resolve(file)}`;
+  const info = JSON.parse(await tool('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type', '-of', 'json', url]));
+  if (!info.streams?.some(s => s.codec_type === 'video')) throw new Error('this file has no picture');
+  const seconds = +info.format.duration, log = await tool('ffmpeg', ['-v', 'error', '-i', url, '-an', '-sn', '-vf', "scale=320:-2,select='gt(scene,0.12)',metadata=print:file=-", '-f', 'null', '-']);
+  let cuts = [...log.matchAll(/pts_time:([\d.]+)[\s\S]*?scene_score=([\d.]+)/g)].map(x => ({ t: +(+x[1]).toFixed(3), w: +x[2] }));
+  cuts = cuts.filter((c, i) => !cuts.some((d, j) => j !== i && Math.abs(d.t - c.t) < .4 && (d.w > c.w || (d.w === c.w && j < i)))); // one per moment, the strongest
+  const top = Math.max(...cuts.map(c => c.w), .01); cuts = cuts.map(c => ({ t: c.t, w: +(c.w / top).toFixed(2) }));
+  while (cuts.length > Math.max(4, seconds / 1.2)) cuts.splice(cuts.indexOf(cuts.reduce((a, b) => (b.w < a.w ? b : a))), 1);
+  let voice = null; // how loud its own sound is. Many silent videos carry an empty track
+  if (info.streams.some(s => s.codec_type === 'audio')) {
+    const b = await tool('ffmpeg', ['-v', 'error', '-i', url, '-map', '0:a:0', '-ac', '1', '-ar', String(SR), '-f', 'f32le', '-'], true), x = new Float32Array(b.length >> 2);
+    for (let i = 0; i < x.length; i++) x[i] = b.readFloatLE(i * 4);
+    const l = x.length ? lufs(x, x) : -Infinity; if (l > -50) voice = l;
+  }
+  return { seconds, cuts, sound: voice !== null, voice };
+}
+export async function score(file, { out, mood = 'upbeat', cuts, tune, force } = {}) {
+  const fs = await import('node:fs'), path = await import('node:path'), os = await import('node:os'), p = path.parse(file);
+  if (/^[a-z][\w+.-]+:\/\//i.test(out || '')) throw new Error('the output must be a file on this machine, not an address');
+  const target = path.resolve(out || path.join(p.dir, `${p.name}-scored.mp4`)), notes = target.replace(/\.[^./\\]*$/, '') + '.tune';
+  if (target === path.resolve(file)) throw new Error('the output would replace your video. Give another name with -o');
+  if (!/\.(mp4|mov|mkv)$/i.test(target)) throw new Error('the output must end in .mp4, .mov or .mkv');
+  const v = await watch(file), list = cuts?.length ? cuts : v.cuts;
+  const text = tune ? fs.readFileSync(tune, 'utf8') : compose({ seconds: v.seconds, cuts: list, mood, title: p.name.replace(/[^\w -]/g, ' ').trim() || 'Soundtrack' });
+  if (!force) for (const f of tune ? [target] : [target, notes]) if (fs.existsSync(f)) throw new Error(`${f} already exists. Add --force to replace it`);
+  const song = parse(text); song.length ??= v.seconds; const r = render(song), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tunesmith-'));
+  try {
+    const a = path.join(dir, 'a.wav'); fs.writeFileSync(a, wav(r.L, r.R)); // music sits under any sound the video already has
+    await tool('ffmpeg', ['-v', 'error', '-y', '-i', `file:${path.resolve(file)}`, '-i', a, ...(v.sound ? ['-filter_complex', `[1:a]volume=${clamp(v.voice + 1, -30, 0).toFixed(1)}dB[m];[0:a:0][m]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.89:level=0[o]`, '-map', '0:v:0', '-map', '[o]'] : ['-map', '0:v:0', '-map', '1:a']), '-c:v', 'copy', '-c:a', 'aac', '-b:a', '224k', '-t', String(v.seconds), '-movflags', '+faststart', `file:${target}`]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  if (!tune) fs.writeFileSync(notes, text);
+  return { target, notes: tune || notes, text, report: r.report, cuts: list.map(c => c.t ?? c), seconds: v.seconds, sound: v.sound, voice: v.voice };
+}
+const scored = r => `${r.cuts.length ? `cuts at ${r.cuts.map(t => `${t}s`).join(' ')}` : 'no cuts found: give them with cuts'}${r.sound ? '\nthis video had sound already, so the music is mixed under it' : ''}\n${formatReport(r.report)}\nwrote ${r.target}\nwrote ${r.notes}  (edit it, then score again with this file)`;
+
 export const SPEC = `tunesmith ${VERSION}: write a text file, get finished audio.
 
   title Night Drive
   bpm 96
   key A minor            // major minor dorian phrygian lydian mixolydian
-  swing .2               // 0 to .6, optional
+  swing .2               // 0 to .6, moves sixteenths. "swing .3 8" moves eighths
   voice hook = pluck reverb=.4 gain=-10     // your own track from a built-in sound
 
   section verse 4        // name, bars. Options: gain=-3 fade=in fade=out
@@ -592,6 +722,8 @@ NOTES   A4:1.5 = note:beats. -:1 rest. [A3 C4 E4]:2 together. A4! loud, A4? soft
 CHORDS  ${Object.keys(CHORDS).filter(Boolean).join(' ')}, and slash chords such as C/E
 VOICE   gain= dB, pan= -1..1, reverb= delay= duck= 0..1, cutoff= Hz, attack= release= seconds
 GLOBAL  beats 3 (waltz), loudness -14 (LUFS), length 15 (cut to seconds), seed 1
+        skip .5 (start half a second into the song, to put a bar on a cut)
+        loop on (exact bars, the reverb tail wraps to the start, for games)
 CUES    cue 2.4 whoosh gain=-3 pitch=5 len=1.5 pan=-.5     // sound effect at 2.4 seconds
         ${Object.keys(SFX).join(' ')}. riser ends on its cue, whoosh and swipe peak on it
 
@@ -599,6 +731,8 @@ COMMANDS
   tunesmith song.tune -o song.wav     also .mp3 .m4a .ogg .flac .mp4 (need ffmpeg), .mid
   tunesmith song.tune                 report only. Add --json for data
   tunesmith song.tune --stems dir     one file per track
+  tunesmith score video.mp4           music for a silent video, with sounds on its cuts. Needs ffmpeg
+        --mood ${Object.keys(MOODS).join('|')}  --cuts 4,8,14  --tune edited.tune  -o out.mp4
   tunesmith sfx whoosh -o whoosh.wav  one sound effect. pitch=3 len=2 also work
   tunesmith spec                      this page
   tunesmith mcp                       run as an MCP server
@@ -607,19 +741,26 @@ CRAFT   Leave space: 4 to 6 tracks. Give the melody rests and repeat a short ide
         Change something every 4 or 8 bars. Put the hook where the bass is simple.
         Read "check" in the report, fix it, render again.`;
 
+/* ---------- links ---------- */
+export async function playLink(text) { // the song is inside the link, after #, so no server sees it
+  const { deflateRawSync } = await import('node:zlib'), u = `https://7h30th3r0n3.github.io/tunesmith/#s=${deflateRawSync(text).toString('base64url')}`;
+  return u.length > 6000 ? null : u;
+}
+
 /* ---------- command line ---------- */
 async function save(out, outF, size = '1280x720') {
   const fs = await import('node:fs'), path = await import('node:path'), { spawn } = await import('node:child_process');
   const ff = (a, feed) => new Promise((ok, no) => { const p = spawn('ffmpeg', ['-v', 'error', '-y', ...a], { stdio: ['pipe', 'ignore', 'inherit'] }); p.on('error', () => no(new Error('this format needs ffmpeg. Install it, or use -o song.wav'))); p.on('close', c => (c ? no(new Error('ffmpeg failed')) : ok())); p.stdin.on('error', () => {}); feed(p.stdin); });
-  const ext = path.extname(outF).toLowerCase(), data = () => wav(out.L, out.R);
+  if (/^[a-z][\w+.-]+:/i.test(outF)) throw new Error('the output must be a file on this machine, not an address');
+  const ext = path.extname(outF).toLowerCase(), local = `file:${path.resolve(outF)}`, data = () => wav(out.L, out.R);
   if (ext === '.wav') fs.writeFileSync(outF, data());
   else if (ext === '.mid') fs.writeFileSync(outF, midi(out.song, out.sch));
-  else if (['.mp3', '.m4a', '.ogg', '.flac'].includes(ext)) await ff(['-i', 'pipe:0', ...(ext === '.flac' ? [] : ['-b:a', '224k']), outF], s => s.end(data()));
+  else if (['.mp3', '.m4a', '.ogg', '.flac'].includes(ext)) await ff(['-i', 'pipe:0', ...(ext === '.flac' ? [] : ['-b:a', '224k']), local], s => s.end(data()));
   else if (ext === '.mp4') {
     const [W, H] = size.split('x').map(Number); if (!(W > 63 && H > 63 && W % 2 === 0 && H % 2 === 0)) throw new Error('--size needs even numbers, for example 1080x1920');
     const os = await import('node:os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tunesmith-')), tmp = path.join(dir, 'a.wav'), paint = painter(out, W, H), fps = 30, n = Math.ceil(out.dur * fps);
     fs.writeFileSync(tmp, data());
-    try { await ff(['-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-r', String(fps), '-i', 'pipe:0', '-i', tmp, '-c:v', 'libx264', '-preset', 'fast', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '224k', '-shortest', '-movflags', '+faststart', outF], async s => { let wake = () => {}; s.on('drain', () => wake()); s.on('close', () => wake()); for (let i = 0; i < n && !s.destroyed; i++) if (!s.write(paint(i / fps)) && !s.destroyed) await new Promise(r => { wake = r; }); s.end(); }); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    try { await ff(['-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-r', String(fps), '-i', 'pipe:0', '-i', tmp, '-c:v', 'libx264', '-preset', 'fast', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '224k', '-shortest', '-movflags', '+faststart', local], async s => { let wake = () => {}; s.on('drain', () => wake()); s.on('close', () => wake()); for (let i = 0; i < n && !s.destroyed; i++) if (!s.write(paint(i / fps)) && !s.destroyed) await new Promise(r => { wake = r; }); s.end(); }); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   } else throw new Error(`cannot write "${ext || outF}". Use .wav .mp3 .m4a .ogg .flac .mid or .mp4`);
 }
 function sfxText(name, opts = []) {
@@ -635,12 +776,16 @@ async function mcp() { // Model Context Protocol over stdio: one JSON message pe
     { name: 'tunesmith_render', description: 'Turn tunesmith text into finished audio, and get a report on loudness, balance and out-of-key notes. Fix what "check" says and render again. Leave out path for the report alone.', inputSchema: { type: 'object', properties: { text: str('The song in the tunesmith language'), path: file }, required: ['text'] } },
     { name: 'tunesmith_sfx', description: `Write one sound effect to a file. Names: ${Object.entries(SFX).map(([k, s]) => `${k} (${s.about})`).join(', ')}`, inputSchema: { type: 'object', properties: { name: { type: 'string', enum: Object.keys(SFX) }, path: file, pitch: num('Semitones, -36 to 36'), len: num('Length multiplier, .2 to 6') }, required: ['name', 'path'] } },
   ];
-  const run = async (name, a = {}) => {
+  tools.push({ name: 'tunesmith_score', description: 'Give a silent video a soundtrack. Finds the cuts, writes music that opens up on the main one, puts a sound on each, and saves a new video plus the .tune text to edit. To revise, change the .tune file and call again with tune set. Needs ffmpeg.', inputSchema: { type: 'object', properties: { video: str('Path of the video'), path: str('Where to write the new video, .mp4 .mov or .mkv'), mood: { type: 'string', enum: Object.keys(MOODS) }, cuts: { type: 'array', items: { type: 'number' }, description: 'Cut times in seconds, if you know them' }, tune: str('An edited .tune file to use in place of a new one'), force: { type: 'boolean', description: 'Replace existing output files' } }, required: ['video'] } });
+  const run = async (name, a) => {
+    a ??= {};
+    if (name === 'tunesmith_score') { if (typeof a.video !== 'string' || !a.video) throw new Error('video is missing'); return scored(await score(a.video, { out: a.path, mood: a.mood, cuts: a.cuts, tune: a.tune, force: a.force })); }
     if (name === 'tunesmith_spec') return SPEC.split('\nCOMMANDS')[0] + SPEC.slice(SPEC.indexOf('\n\nCRAFT'));
     const isSfx = name === 'tunesmith_sfx', text = isSfx ? sfxText(a.name, ['pitch', 'len'].filter(k => a[k] !== undefined).map(k => `${k}=${a[k]}`)) : a.text;
     if (typeof text !== 'string') throw new Error('text is missing');
+    if (a.path !== undefined && !a.path || isSfx && !a.path) throw new Error('path is missing. Give a file name such as song.wav');
     const out = render(text); if (a.path) await save(out, a.path);
-    return formatReport(out.report) + (a.path ? `\nwrote ${path.resolve(a.path)}` : '');
+    const u = isSfx ? null : await playLink(text); return formatReport(out.report) + (a.path ? `\nwrote ${path.resolve(a.path)}` : '') + (u ? `\nlisten and edit: ${u}` : '');
   };
   const send = m => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n');
   for await (const line of createInterface({ input: process.stdin })) {
@@ -658,10 +803,16 @@ async function mcp() { // Model Context Protocol over stdio: one JSON message pe
 async function main(argv) {
   const fs = await import('node:fs'), path = await import('node:path');
   const args = [...argv], flag = (f, val) => { const i = args.indexOf(f); if (i < 0) return null; const r = args.splice(i, val ? 2 : 1); if (val && r[1] === undefined) throw new Error(`${f} needs a value`); return val ? r[1] : true; };
-  const outF = flag('-o', true), json = flag('--json'), stemDir = flag('--stems', true), size = flag('--size', true) || '1280x720';
+  const outF = flag('-o', true), noLink = flag('--no-link'), json = flag('--json'), stemDir = flag('--stems', true), size = flag('--size', true) || '1280x720';
   if (flag('--version')) return console.log(VERSION);
   if (!args.length || ['spec', 'help', '--help', '-h'].includes(args[0])) return console.log(SPEC);
   if (args[0] === 'mcp') return mcp();
+  if (args[0] === 'score') {
+    const mood = flag('--mood', true) || 'upbeat', cuts = flag('--cuts', true), tune = flag('--tune', true), force = !!flag('--force'), odd = args.find(a => a.startsWith('--'));
+    if (odd) throw new Error(`unknown option ${odd}. Run "tunesmith spec"`); if (!args[1]) throw new Error('give a video: tunesmith score video.mp4');
+    const list = cuts ? cuts.split(',').map(Number) : null; if (list?.some(x => !Number.isFinite(x))) throw new Error('--cuts needs times in seconds, for example --cuts 4,8,14');
+    return console.log(scored(await score(args[1], { out: outF, mood, cuts: list, tune, force })));
+  }
   const bad = args.find(a => a.startsWith('--')); if (bad) throw new Error(`unknown option ${bad}. Run "tunesmith spec"`);
   let text;
   if (args[0] === 'sfx') { if (!args[1]) return console.log(Object.entries(SFX).map(([k, s]) => `${k.padEnd(10)} ${s.about}`).join('\n')); text = sfxText(args[1], args.slice(2)); }
@@ -669,7 +820,8 @@ async function main(argv) {
   const out = render(text, { stems: !!stemDir });
   if (stemDir) { fs.mkdirSync(stemDir, { recursive: true }); for (const [k, [l, r]] of Object.entries(out.stems)) fs.writeFileSync(path.join(stemDir, `${k}.wav`), wav(l, r)); }
   if (outF) await save(out, outF, size);
-  console.log(json ? JSON.stringify(out.report, null, 2) : formatReport(out.report) + (outF ? `\nwrote ${outF}` : ''));
+  const u = args[0] === 'sfx' || noLink ? null : await playLink(text);
+  console.log(json ? JSON.stringify(u ? { ...out.report, link: u } : out.report, null, 2) : formatReport(out.report) + (outF ? `\nwrote ${outF}` : '') + (u ? `\nlisten and edit: ${u}` : ''));
 }
 if (typeof process !== 'undefined' && process.argv?.[1]) {
   const { realpathSync } = await import('node:fs'), { fileURLToPath } = await import('node:url');

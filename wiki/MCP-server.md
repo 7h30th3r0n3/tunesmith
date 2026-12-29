@@ -11,7 +11,8 @@ It speaks MCP over standard input and output, and it runs on your machine. It ne
 | Tool | Arguments | Returns |
 |---|---|---|
 | `tunesmith_spec` | none | the language on one page |
-| `tunesmith_render` | `text`, and `path` to save a file | the [report](The-report.md) |
+| `tunesmith_score` | `video`, optional `path`, `mood`, `cuts`, `tune`, `force` | the cuts, the report and two new files. See [Music for a video](Music-for-video.md) |
+| `tunesmith_render` | `text`, and `path` to save a file | the [report](The-report.md) and a link that plays the song in a browser. The song is inside the link, nothing is uploaded |
 | `tunesmith_sfx` | `name`, `path`, optional `pitch` and `len` | the report |
 
 The ending of `path` picks the format, as on the command line. Without `path`, `tunesmith_render` only reports, which is a cheap way to check a draft.

@@ -11,6 +11,9 @@ A `.tune` file has settings, then sections, then `play`. One command per line. `
 | `key A minor` | major, minor, dorian, phrygian, lydian or mixolydian | C major |
 | `beats 3` | beats in a bar, 2 to 7 | 4 |
 | `swing .2` | delays every second sixteenth, 0 to .6 | 0 |
+| `swing .3 8` | delays every second eighth instead | |
+| `loop on` | exact bars, and the reverb tail plays over the start | off |
+| `skip .5` | starts half a second into the song, to put a bar on a cut | 0 |
 | `length 15` | cut the audio to this many seconds | the song, plus its tail |
 | `loudness -16` | target in LUFS, -30 to -8 | -14 |
 | `seed 2` | another random variation of the same song | 1 |

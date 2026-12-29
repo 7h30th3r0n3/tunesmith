@@ -2,8 +2,8 @@
   "manifest_version": "0.3",
   "name": "tunesmith",
   "display_name": "Tunesmith",
-  "version": "0.2.1",
-  "description": "Compose music and sound effects as text and render them to audio. No audio model, no API key.",
+  "version": "0.3.0",
+  "description": "Soundtracks for silent videos, timed to their cuts. Music and sound effects as text, no audio model.",
   "author": { "name": "7h30th3r0n3", "url": "https://github.com/7h30th3r0n3" },
   "repository": { "type": "git", "url": "https://github.com/7h30th3r0n3/tunesmith" },
   "homepage": "https://7h30th3r0n3.github.io/tunesmith/",
@@ -12,6 +12,7 @@
   "server": { "type": "node", "entry_point": "tunesmith.mjs", "mcp_config": { "command": "node", "args": ["${__dirname}/tunesmith.mjs", "mcp"] } },
   "tools": [
     { "name": "tunesmith_spec", "description": "The music language on one page" },
+    { "name": "tunesmith_score", "description": "Give a silent video a soundtrack that hits its cuts" },
     { "name": "tunesmith_render", "description": "Turn text into audio and get a report" },
     { "name": "tunesmith_sfx", "description": "Write one sound effect to a file" }
   ],

@@ -2,10 +2,10 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>tunesmith: music as text, for AI agents</title>
-<meta name="description" content="Your agent writes a few lines of text and gets a finished song or sound effect. No samples, no audio model, no API key. Try it in your browser.">
-<meta property="og:title" content="tunesmith: music as text">
-<meta property="og:description" content="Write a few lines of text, hear a finished song. No samples, no audio model. Runs in your browser.">
+<title>tunesmith: soundtracks for videos made by AI agents</title>
+<meta name="description" content="Give a silent video a soundtrack with one command. It finds the cuts, writes the music as text and puts a sound on each one. No samples, no audio model, no API key.">
+<meta property="og:title" content="Soundtracks for videos made by AI agents">
+<meta property="og:description" content="It finds the cuts and writes music that hits them. The song is a text file you can edit. No samples, no audio model, no API key.">
 <meta property="og:image" content="https://7h30th3r0n3.github.io/tunesmith/docs/card.png">
 <meta property="og:url" content="https://7h30th3r0n3.github.io/tunesmith/">
 <meta name="twitter:card" content="summary_large_image">
@@ -13,21 +13,30 @@
 <link rel="alternate" type="text/plain" href="llms.txt" title="For AI agents">
 <link rel="icon" href="docs/icon.svg">
 <link rel="stylesheet" href="site.css">
-<header class="top"><div><b><a href="./">tunesmith</a></b><nav><a href="#sounds">Sounds</a><a href="#install">Install</a><a href="wiki/">Wiki</a><a href="https://github.com/7h30th3r0n3/tunesmith">GitHub</a></nav></div></header>
+<header class="top"><div><b><a href="./">tunesmith</a></b><nav><a href="#play-area">Play</a><a href="#install">Install</a><a href="wiki/">Wiki</a><a class="star" href="https://github.com/7h30th3r0n3/tunesmith">Star on GitHub</a></nav></div></header>
 <main class="wrap">
-<div id="intro" style="padding-top:52px">
-<h1>Your agent can write code. Now it can write the soundtrack.</h1>
-<p class="lead">It writes a few lines of text, and tunesmith turns them into a finished song or sound effect. No samples, no audio model, no API key.</p>
+<div class="hero">
+<div>
+<h1>Your agent made the video. This makes the soundtrack.</h1>
+<p class="lead">It finds the cuts, writes music that opens up on the main one, and puts a sound on each of the others. No samples, no audio model, no API key.</p>
+<div class="copy"><pre>npx -y github:7h30th3r0n3/tunesmith score video.mp4</pre><button>Copy</button></div>
+</div>
+<div class="film"><video id="film" src="docs/coffee.mp4" poster="docs/coffee.jpg" muted loop playsinline autoplay preload="metadata"></video><button id="hear" class="go">Turn the sound on</button></div>
 </div>
 
-<div class="board" id="play-area">
+<section class="band">
+<h2>The music is text, so you can change it</h2>
+<p>Press Play and watch the lines light up. Then change a chord, a note or a drum hit, and play it again.</p>
+</section>
+<div class="board" id="play-area" style="margin-top:0">
 <div>
 <div class="bar"><select id="song" aria-label="Pick a song"><option value="">Your song</option></select><button id="share">Copy link</button><button id="post">Post on X</button></div>
-<textarea id="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Song text"></textarea>
+<div class="edit"><pre id="lit" class="lit" aria-hidden="true"></pre><textarea id="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Song text"></textarea></div>
 </div>
 <div>
-<div class="bar"><button id="play" class="go">Play</button><button id="wav" disabled>Save WAV</button><button id="mid" disabled>Save MIDI</button></div>
+<div class="bar"><button id="play" class="go">Play</button><button id="wav">Save WAV</button><button id="mid">Save MIDI</button></div>
 <canvas id="roll" role="img" aria-label="Notes of the song. Click to jump"></canvas>
+<p class="ask" id="ask" hidden>Want to find this again? <a href="https://github.com/7h30th3r0n3/tunesmith">Star it on GitHub</a>.</p>
 <pre id="out" role="status"></pre>
 </div>
 </div>
@@ -60,7 +69,7 @@ check:
 </section>
 
 <section class="band">
-<h2>One sentence in, twenty seconds of music out</h2>
+<h2>An agent can also write it from scratch</h2>
 <p>Claude Code got the skill and this request, nothing else. The cue times were simplified afterwards.</p>
 <div class="copy"><pre>Make a 20 second upbeat soundtrack for my coffee shop app's launch video. There are cuts at 4s, 8s and 14s and the logo lands at 17s.</pre><button>Copy</button></div>
 <button id="coffee" class="go">Play what it wrote</button>
@@ -68,7 +77,7 @@ check:
 
 <section class="band">
 <h2>What it is not</h2>
-<p>It does not sing, and it will not pass for a real orchestra. If you want a pop song with vocals, use an audio model. Use this for music you can edit line by line, sounds that land on an exact time, and files with nothing to license.</p>
+<p>It does not sing, and it will not pass for a real orchestra. If you want a pop song with vocals, use an audio model. Use this for music you can edit line by line, sounds that land on an exact time, and files with nothing to license. With <code>score</code> you get one of five moods to start from. Your agent can rewrite every line.</p>
 <p>The <a href="wiki/">wiki</a> starts with <a href="wiki/Your-first-song.html">a first song in five steps</a>, then covers <a href="wiki/Music-for-video.html">music for video</a>, <a href="wiki/Games-and-apps.html">games and apps</a>, and <a href="wiki/Recipes.html">recipes to copy</a>. Every example has a Play button.</p>
 </section>
 </main>

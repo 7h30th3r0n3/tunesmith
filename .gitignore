@@ -3,3 +3,6 @@
 *.mp4
 node_modules/
 !docs/*.mp4
+!docs/audio/*.mp3
+!docs/*.mp4
+!examples/*.tune

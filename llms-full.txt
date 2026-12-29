@@ -1,9 +1,9 @@
-tunesmith 0.2.1: write a text file, get finished audio.
+tunesmith 0.3.0: write a text file, get finished audio.
 
   title Night Drive
   bpm 96
   key A minor            // major minor dorian phrygian lydian mixolydian
-  swing .2               // 0 to .6, optional
+  swing .2               // 0 to .6, moves sixteenths. "swing .3 8" moves eighths
   voice hook = pluck reverb=.4 gain=-10     // your own track from a built-in sound
 
   section verse 4        // name, bars. Options: gain=-3 fade=in fade=out
@@ -24,6 +24,8 @@ NOTES   A4:1.5 = note:beats. -:1 rest. [A3 C4 E4]:2 together. A4! loud, A4? soft
 CHORDS  5 6 7 9 m m6 m7 maj7 m9 maj9 add9 madd9 sus2 sus4 7sus4 dim dim7 m7b5 aug m11, and slash chords such as C/E
 VOICE   gain= dB, pan= -1..1, reverb= delay= duck= 0..1, cutoff= Hz, attack= release= seconds
 GLOBAL  beats 3 (waltz), loudness -14 (LUFS), length 15 (cut to seconds), seed 1
+        skip .5 (start half a second into the song, to put a bar on a cut)
+        loop on (exact bars, the reverb tail wraps to the start, for games)
 CUES    cue 2.4 whoosh gain=-3 pitch=5 len=1.5 pan=-.5     // sound effect at 2.4 seconds
         whoosh swipe riser impact click tick pop key success error coin jump laser explosion glitch shimmer. riser ends on its cue, whoosh and swipe peak on it
 
@@ -31,6 +33,8 @@ COMMANDS
   tunesmith song.tune -o song.wav     also .mp3 .m4a .ogg .flac .mp4 (need ffmpeg), .mid
   tunesmith song.tune                 report only. Add --json for data
   tunesmith song.tune --stems dir     one file per track
+  tunesmith score video.mp4           music for a silent video, with sounds on its cuts. Needs ffmpeg
+        --mood upbeat|calm|dark|playful|epic  --cuts 4,8,14  --tune edited.tune  -o out.mp4
   tunesmith sfx whoosh -o whoosh.wav  one sound effect. pitch=3 len=2 also work
   tunesmith spec                      this page
   tunesmith mcp                       run as an MCP server
@@ -265,6 +269,9 @@ A `.tune` file has settings, then sections, then `play`. One command per line. `
 | `key A minor` | major, minor, dorian, phrygian, lydian or mixolydian | C major |
 | `beats 3` | beats in a bar, 2 to 7 | 4 |
 | `swing .2` | delays every second sixteenth, 0 to .6 | 0 |
+| `swing .3 8` | delays every second eighth instead | |
+| `loop on` | exact bars, and the reverb tail plays over the start | off |
+| `skip .5` | starts half a second into the song, to put a bar on a cut | 0 |
 | `length 15` | cut the audio to this many seconds | the song, plus its tail |
 | `loudness -16` | target in LUFS, -30 to -8 | -14 |
 | `seed 2` | another random variation of the same song | 1 |
@@ -559,7 +566,25 @@ A `riser` ends on its cue. A `whoosh` and a `swipe` peak on it. All the others s
 
 # Music for a video
 
-A video made by an agent is often silent. Here is how to score one, with the hits on the cuts.
+One command gives a silent video a soundtrack:
+
+```
+npx -y github:7h30th3r0n3/tunesmith score video.mp4 --mood upbeat
+```
+
+It finds the cuts with ffmpeg, picks a tempo, starts the main part of the music on the main cut, and puts a sound on each of the others. You get `video-scored.mp4` and `video-scored.tune`. Your video file is not changed.
+
+| Option | |
+|---|---|
+| `--mood` | `upbeat`, `calm`, `dark`, `playful` or `epic` |
+| `--cuts 4,8,14` | your own times. Use it for soft fades, which are not detected |
+| `--tune my.tune` | put this song under the video. Edit the one you got, then use it here |
+| `-o out.mp4` | another name. `.mov` and `.mkv` work too |
+| `--force` | replace files from an earlier run |
+
+If the video already has sound, the music is mixed about 13 dB under it. An empty sound track counts as silent.
+
+The rest of this page shows how to write a score by hand.
 
 ## 1. Write down the cuts
 
@@ -576,6 +601,8 @@ In 4/4, one bar lasts 240 / bpm seconds. At 120 bpm that is 2 seconds, so 8 seco
 | 8 s | 120 | 4 |
 | 10 s | 96 | 4 |
 | 12 s | 100 | 5 |
+
+If no tempo fits, `skip .4` starts the song 0.4 seconds in, so every bar comes that much earlier.
 
 ## 3. Build before the cut, open up after it
 
@@ -610,6 +637,12 @@ cue 14 shimmer
 ## 4. Put the sound under the picture
 
 ```
+tunesmith score video.mp4 --tune music.tune
+```
+
+Or with ffmpeg:
+
+```
 tunesmith music.tune -o music.wav
 ffmpeg -i video.mp4 -i music.wav -map 0:v -map 1:a -c:v copy -c:a aac -shortest final.mp4
 ```
@@ -641,13 +674,13 @@ Make three versions of a sound that plays often, one semitone apart, and pick on
 
 ## Music that loops
 
-By default a song keeps a tail for the reverb. For a loop, set `length` to the exact length of the music: bars × beats × 60 / bpm. Four bars at 150 bpm last 6.4 seconds.
+By default a song keeps a tail for the reverb. For a loop, add `loop on`. The file then lasts exactly as long as its bars, and the end of the reverb plays over the start, so it repeats without a gap. Save it as WAV or OGG, because MP3 adds a short silence.
 
 ```tune
 title Loop
 bpm 150
 key C major
-length 6.4
+loop on
 section a 4
   chords C G/B Am F
   kick   x...x...x...x...
@@ -825,7 +858,8 @@ It speaks MCP over standard input and output, and it runs on your machine. It ne
 | Tool | Arguments | Returns |
 |---|---|---|
 | `tunesmith_spec` | none | the language on one page |
-| `tunesmith_render` | `text`, and `path` to save a file | the [report](The-report.md) |
+| `tunesmith_score` | `video`, optional `path`, `mood`, `cuts`, `tune`, `force` | the cuts, the report and two new files. See [Music for a video](Music-for-video.md) |
+| `tunesmith_render` | `text`, and `path` to save a file | the [report](The-report.md) and a link that plays the song in a browser. The song is inside the link, nothing is uploaded |
 | `tunesmith_sfx` | `name`, `path`, optional `pitch` and `len` | the report |
 
 The ending of `path` picks the format, as on the command line. Without `path`, `tunesmith_render` only reports, which is a cheap way to check a draft.
@@ -882,6 +916,9 @@ console.log(out.report.check);
 | `wav(L, R)` | a 16-bit stereo WAV as `Uint8Array` |
 | `midi(song, sch)` | a MIDI file as `Uint8Array` |
 | `parse(text)` | the song as data, without making sound |
+| `compose({ seconds, cuts, mood })` | the text of a soundtrack |
+| `score(file, { out, mood, cuts, tune, force })` | scores a video. Node only, needs ffmpeg |
+| `playLink(text)` | a link that opens the song on this site. Node only |
 | `formatReport(report)` | the report as text |
 | `SR` | the sample rate, 48000 |
 | `SPEC` | the language on one page |

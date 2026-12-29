@@ -2,9 +2,9 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.7h30th3r0n3/tunesmith",
   "title": "Tunesmith",
-  "description": "Compose music and sound effects as text, rendered locally. No audio model, no API key.",
-  "version": "0.2.1",
+  "description": "Soundtracks for silent videos, timed to their cuts. Music and sound effects as text, no audio model.",
+  "version": "0.3.0",
   "websiteUrl": "https://7h30th3r0n3.github.io/tunesmith/",
   "repository": { "url": "https://github.com/7h30th3r0n3/tunesmith", "source": "github" },
-  "packages": [{ "registryType": "mcpb", "identifier": "https://github.com/7h30th3r0n3/tunesmith/releases/download/v0.2.1/tunesmith.mcpb", "version": "0.2.1", "fileSha256": "87a7300184741931c7575cb3a34544a411143f99481b07e06b53caaba2a29bd4", "transport": { "type": "stdio" } }]
+  "packages": [{ "registryType": "mcpb", "identifier": "https://github.com/7h30th3r0n3/tunesmith/releases/download/v0.3.0/tunesmith.mcpb", "version": "0.3.0", "fileSha256": "26ab697fda38f5364e55e37d17e43b696c1256037bb89281cdc3b61256f333ea", "transport": { "type": "stdio" } }]
 }
