@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // tunesmith: a music and sound engine for AI agents. One file, no dependencies.
 // Text in, finished audio out, plus a report on what an agent cannot hear.
-export const VERSION = '0.5.1';
+export const VERSION = '0.6.0';
 export const SR = 48000;
 const TAU = Math.PI * 2;
 const db = d => 10 ** (d / 20);
@@ -39,7 +39,7 @@ const CHORDS = {
   '': [0, 4, 7], m: [0, 3, 7], 5: [0, 7], 6: [0, 4, 7, 9], m6: [0, 3, 7, 9], 7: [0, 4, 7, 10], m7: [0, 3, 7, 10],
   maj7: [0, 4, 7, 11], 9: [0, 4, 7, 10, 14], m9: [0, 3, 7, 10, 14], maj9: [0, 4, 7, 11, 14], add9: [0, 4, 7, 14],
   madd9: [0, 3, 7, 14], sus2: [0, 2, 7], sus4: [0, 5, 7], '7sus4': [0, 5, 7, 10], dim: [0, 3, 6], dim7: [0, 3, 6, 9],
-  m7b5: [0, 3, 6, 10], aug: [0, 4, 8], m11: [0, 3, 7, 10, 14, 17],
+  m7b5: [0, 3, 6, 10], aug: [0, 4, 8], 13: [0, 4, 10, 14, 21], '7#9': [0, 4, 7, 10, 15], '7b9': [0, 4, 7, 10, 13], m11: [0, 3, 7, 10, 14, 17], m11: [0, 3, 7, 10, 14, 17],
 };
 const acc = s => (s === '#' ? 1 : s === 'b' ? -1 : 0);
 export function noteToMidi(s) {
@@ -88,9 +88,9 @@ const REC = { // gain, pan, reverb, release, center, what it is
 };
 const LIVE = { livekick: [-5, 0, .1, 'big orchestral bass drum'], livesnare: [-7, 0, .12, 'acoustic snare'], livehat: [-13, .2, .04, 'closed hi-hat'], liveopen: [-15, .2, .06, 'open hi-hat'], livecrash: [-13, -.15, .16, 'cymbal'], livetom: [-8, -.15, .14, 'tom'], liveclap: [-9, .05, .14, 'people clapping'], tambourine: [-14, .25, .08, 'tambourine'], conga: [-10, .22, .1, 'conga'], bongo: [-11, -.25, .1, 'bongo'], cajon: [-7, 0, .08, 'cajon, a wooden box drum'],
   // a full drum kit, close and overhead microphones mixed, up to five loudness layers and four takes of each
-  kitkick: [-10.5, 0, .04, 'kick drum', 'drumkit'], kitsnare: [-12.5, 0, .1, 'snare drum', 'drumkit'], kitrimshot: [-14.5, 0, .1, 'snare rimshot, the loud crack', 'drumkit'], kitstick: [-18, -.1, .1, 'side stick, the click of ballads and reggae', 'drumkit'],
-  kithat: [-21, .2, .03, 'closed hi-hat', 'drumkit'], kitopen: [-18.5, .2, .05, 'open hi-hat', 'drumkit'], kitpedal: [-22, .2, .03, 'hi-hat closed with the foot', 'drumkit'], kittom: [-9, -.2, .1, 'high tom', 'drumkit'], kitfloor: [-7.5, .25, .1, 'floor tom', 'drumkit'],
-  kitride: [-24, .3, .08, 'ride cymbal', 'drumkit'], kitcrash: [-20, -.25, .14, 'crash cymbal', 'drumkit'] };
+  kitkick: [-10.5, 0, .04, 'kick drum', 'drumkit2'], kitsnare: [-12.5, 0, .1, 'snare drum', 'drumkit2'], kitrimshot: [-14.5, 0, .1, 'snare rimshot, the loud crack', 'drumkit2'], kitstick: [-18, -.1, .1, 'side stick, the click of ballads and reggae', 'drumkit2'],
+  kithat: [-21, .2, .03, 'closed hi-hat', 'drumkit2'], kitopen: [-18.5, .2, .05, 'open hi-hat', 'drumkit2'], kitpedal: [-22, .2, .03, 'hi-hat closed with the foot', 'drumkit2'], kittom: [-9, -.2, .1, 'high tom', 'drumkit2'], kitfloor: [-7.5, .25, .1, 'floor tom', 'drumkit2'],
+  kitride: [-24, .3, .08, 'ride cymbal', 'drumkit2'], kitcrash: [-20, -.25, .14, 'crash cymbal', 'drumkit2'] };
 const BOWED = new Set(['violins', 'cellos', 'violin', 'horns', 'trumpet', 'trombone', 'flute', 'clarinet', 'oboe', 'sax']); // held by breath or bow, so players never start quite together
 for (const [k, [gain, pan, reverb, release, center, about]] of Object.entries(REC)) VOICES[k] = V('rec', gain, pan, reverb, 0, 0, { file: k, attack: BOWED.has(k) ? .012 : .002, release, center, about, bowed: BOWED.has(k) });
 const STRUM = { rec: .011, piano: .009, epiano: .008, guitar: .017, pluck: .012 }; // seconds between the notes of a chord, low to high
@@ -103,7 +103,7 @@ const NUM = { gain: [-60, 12], pan: [-1, 1], reverb: [0, 1], delay: [0, 1], duck
 const near = (w, list) => {
   const d = (a, b) => { const p = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { let q = p[0]; p[0] = i; for (let j = 1; j <= b.length; j++) { const t = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, q + (a[i - 1] !== b[j - 1])); q = t; } } return p[b.length]; };
   const best = [...list].map(x => [d(w, x), x]).sort((a, b) => a[0] - b[0])[0];
-  return best && best[0] <= 2 ? `did you mean "${best[1]}"?` : `use one of: ${[...list].join(' ')}`;
+  return best && best[0] <= Math.min(2, Math.floor(w.length / 3)) ? `did you mean "${best[1]}"?` : `use one of: ${[...list].join(' ')}`;
 };
 export function parse(text) {
   const song = { title: 'untitled', bpm: 100, beats: 4, swing: 0, root: 0, scale: 'major', loudness: -14, voices: Object.create(null), sections: Object.create(null), play: null, cues: [], length: null, seed: 1, loop: false, swing8: false, skip: 0, space: null, glue: 0, vinyl: 0, human: .5, punch: 0 };
@@ -157,6 +157,7 @@ export function parse(text) {
           if (!Object.hasOwn(NUM, k)) throw new TuneError(n, `unknown setting "${k}"`, near(k, Object.keys(NUM)));
           song.voices[name][k] = number(v, ...NUM[k], k);
         }
+        if (song.voices[name].wobble && !['lead', 'bass', 'pad', 'strings', 'reese'].includes(song.voices[name].kind)) throw new TuneError(n, `wobble does nothing on ${name}`, 'it moves a filter: use it on lead, bass, pad, strings or reese');
         return;
       }
       case 'section': {
@@ -379,6 +380,7 @@ export function addInstrument(name, bytes) { // bytes: an unpacked instrument fi
   for (const z of h.zones) { let e = 0; const n = Math.round(h.rate * .3), top = .5 / z.g; z.at = 0; for (let i = 0; i < Math.min(n, z.n); i++) { const x = L[z.o + i]; e += (x * x - e) * .004; if (Math.sqrt(e) > top) { z.at = Math.min(.09, i / h.rate); break; } } }
   BANK.set(name, { rate: h.rate, zones: h.zones, L, R });
 }
+const SINC = Array.from({ length: 65 }, (_, p) => { const u = p / 64, h = Array.from({ length: 8 }, (_, k) => { const x = k - 3 - u; return (x === 0 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x)) * (.5 + .5 * Math.cos(Math.PI * x / 4)); }), sum = h.reduce((a, b) => a + b); return Float32Array.from(h, y => y / sum); }); // 8-point windowed sinc, 64 positions between samples
 function recorded(v, e, L, R, rand) {
   const b = BANK.get(v.file); if (!b) throw new Error(`the recording of "${v.file}" is not loaded. Call "await prepare(text)" before render(text)`);
   const drum = DRUMS.has(v.kind), midi = e.midi + (drum ? 0 : v.tune || 0);
@@ -387,16 +389,15 @@ function recorded(v, e, L, R, rand) {
   const ls = [...new Set(zs.map(z => z.l))].sort((a, c) => a - c), l = ls[Math.min(ls.length - 1, Math.floor(clamp((e.vel - .4) / .5, 0, .999) * ls.length))]; zs = zs.filter(z => z.l === l);
   let z = zs[Math.floor(rand() * zs.length)]; if (z === v.lastTake && zs.length > 1) z = zs[(zs.indexOf(z) + 1) % zs.length]; v.lastTake = z;
   const base = 2 ** ((drum ? (v.tune || 0) + (rand() - .5) * .3 : midi - z.m + (rand() - .5) * .05) / 12) * b.rate / SR;
-  const early = drum ? 0 : z.at / base * b.rate / SR, i0 = Math.round((e.t - early) * SR), dur = drum || !z.le && e.dur > 60 ? 60 : e.dur + early, rel = v.release / 4, g = (z.le ? .33 : .66) * z.g * (e.vel * e.vel * .6 + e.vel * .4), cut = v.cutoff && v.cutoff < 16000 ? [new Svf(), new Svf()] : null;
+  const early = drum ? 0 : Math.min(e.t, z.at / base * b.rate / SR), i0 = Math.round((e.t - early) * SR), dur = drum || !z.le && e.dur > 60 ? 60 : e.dur + early, rel = v.release / 4, g = (z.le ? .33 : .66) * z.g * (e.vel * e.vel * .6 + e.vel * .4), cut = v.cutoff && v.cutoff < 16000 ? [new Svf(), new Svf()] : null;
   cut?.forEach(q => q.set(v.cutoff * (.5 + .5 * e.vel), .7));
   let p = 0, st = base; const max = Math.min(L.length, i0 + Math.ceil((dur + v.release * 1.6) * SR)), off = z.o, last = z.n - 3;
   for (let i = i0; i < max; i++) {
     const t = (i - i0) / SR; if (e.from !== undefined && ((i - i0) & 15) === 0) st = base * 2 ** ((e.from - e.midi) / 12 * Math.exp(-t / .06));
-    if (z.le && p >= z.le - 4) p -= z.le - z.ls; if (p >= last) break;
+    if (z.le && p >= z.le - 6) p -= z.le - z.ls; if (p >= last) break;
     const k = Math.floor(p), u = p - k; p += st; if (i < 0) continue;
-    const a = off + k, x0 = k ? a - 1 : a, env = Math.min(1, t / Math.max(v.attack, 1e-4)) * (t < dur ? 1 : Math.exp(-(t - dur) / rel)) * g;
-    const h = X => { const y0 = X[x0], y1 = X[a], y2 = X[a + 1], y3 = X[a + 2], c1 = .5 * (y2 - y0), c2 = y0 - 2.5 * y1 + 2 * y2 - .5 * y3, c3 = .5 * (y3 - y0) + 1.5 * (y1 - y2); return ((c3 * u + c2) * u + c1) * u + y1; };
-    let l1 = h(b.L), r1 = h(b.R); if (cut) { l1 = cut[0].run(l1); r1 = cut[1].run(r1); } L[i] += l1 * env; R[i] += r1 * env;
+    const a = off + k, env = Math.min(1, t / Math.max(v.attack, 1e-4)) * (t < dur ? 1 : Math.exp(-(t - dur) / rel)) * g;
+    let l1, r1; if (k >= 3 && k < last - 4) { const q = u * 64, qi = q | 0, w = q - qi, h0 = SINC[qi], h1 = SINC[qi + 1], BL = b.L, BR = b.R; l1 = 0; r1 = 0; for (let j = 0; j < 8; j++) { const c = h0[j] + (h1[j] - h0[j]) * w; l1 += BL[a - 3 + j] * c; r1 += BR[a - 3 + j] * c; } } else { l1 = b.L[a] + (b.L[a + 1] - b.L[a]) * u; r1 = b.R[a] + (b.R[a + 1] - b.R[a]) * u; } if (cut) { l1 = cut[0].run(l1); r1 = cut[1].run(r1); } L[i] += l1 * env; R[i] += r1 * env;
   }
 }
 
@@ -492,12 +493,13 @@ function synthNote(v, e, L, R, rand) {
 function drumHit(kind, e, write, mono, rand, v) {
   const tune = (1 + (rand() - .5) * .02) * 2 ** ((v.tune || 0) / 12), len = 1 + (rand() - .5) * .16, hard = .7 + .3 * e.vel; // no two hits are the same
   const nz = () => rand() * 2 - 1, f1 = new Svf(), f2 = new Svf();
-  if (kind === 'kick') { let p = 0; write(.5, t => { p += (47 + 150 * Math.exp(-t / .028) + 500 * hard * Math.exp(-t / .004)) * tune / SR; return mono((Math.tanh(Math.sin(TAU * p) * 1.7) * Math.exp(-t / (.16 * len)) + nz() * .16 * hard * Math.exp(-t / .003)) * Math.min(1, t / .0008) * 1.05); }); }
+  if (kind === 'kick') { let p = 0; f1.set(4000, 1.2); write(.5, t => { f1.run(nz()); p += (47 + 150 * Math.exp(-t / .028) + 500 * hard * Math.exp(-t / .004)) * tune / SR; return mono((Math.tanh(Math.sin(TAU * p) * 1.7) * Math.exp(-t / (.16 * len)) + f1.bp * .7 * hard * Math.exp(-t / .004)) * Math.min(1, t / .0008) * 1.05); }); }
   else if (kind === 'snare') { f1.set(1500 * tune, .7); f2.set(9500 * hard, .7); let p = 0; write(.32, t => { p += (180 + 90 * Math.exp(-t / .018)) * tune / SR; f1.run(nz()); return mono(Math.tanh(Math.sin(TAU * p) * .75 * Math.exp(-t / .07) + f2.run(f1.hp) * .95 * Math.exp(-t / (.075 * len))) * 1.05); }); }
   else if (kind === 'clap') { f1.set(1350, 1.4); write(.35, t => { const b = t < .03 ? Math.exp(-(t % .01) / .0035) : Math.exp(-(t - .03) / .075); f1.run(nz()); return mono(f1.bp * b * 1.7); }); }
   else if (kind === 'hat' || kind === 'ohat' || kind === 'crash') {
     const d = { hat: .032, ohat: .19, crash: .75 }[kind] * len * (.6 + .4 * hard), fs = [205.3, 304.4, 369.6, 522.7, 540, 800].map(x => x * (kind === 'crash' ? 1.3 : 1.6)), ph = fs.map(() => rand()); f1.set((kind === 'crash' ? 4200 : 7800) * tune, .8);
-    write(d * 6, t => { let y = 0; for (let k = 0; k < 6; k++) { ph[k] = (ph[k] + fs[k] / SR) % 1; y += ph[k] < .5 ? 1 : -1; } f1.run(y / 6 * .55 + nz() * .75); return mono(f1.hp * Math.exp(-t / d) * Math.min(1, t / .0006)); });
+    f2.set((kind === 'crash' ? 4200 : 7800) * tune, .8); const o2 = [0, 0];
+    write(d * 6, t => { let y = 0; for (let k = 0; k < 6; k++) { ph[k] = (ph[k] + fs[k] / SR) % 1; y += ph[k] < .5 ? 1 : -1; } const c = nz() * .55, g = Math.exp(-t / d) * Math.min(1, t / .0006); f1.run(y / 6 * .55 + c + nz() * .35); f2.run(y / 6 * .55 + c + nz() * .35); o2[0] = f1.hp * g; o2[1] = f2.hp * g; return o2; });
   } else if (kind === 'shaker') { f1.set(6200, 1); write(.12, t => { f1.run(nz()); return mono(f1.bp * 1.6 * Math.min(1, t / .014) * Math.exp(-t / .03)); }); }
   else if (kind === 'rim') write(.09, t => mono((Math.sin(TAU * 1720 * t) * .7 + Math.sin(TAU * 510 * t) * .5 + nz() * .2 * Math.exp(-t / .002)) * Math.exp(-t / .014)));
   else if (kind === 'tom') { let p = 0; write(.5, t => { p += (95 + 70 * Math.exp(-t / .05)) * tune / SR; return mono(Math.sin(TAU * p) * Math.exp(-t / .15)); }); }
@@ -548,16 +550,18 @@ function reverb(inL, inR) {
   return [oL, oR];
 }
 // seconds to fade by 60 dB, size of the room, high cut, wait before the first echo, level
-const SPACES = { room: [.3, .3, 6500, .004, .5], plate: [1.7, .6, 9000, .008, .36], hall: [2, 1, 5200, .024, .36], church: [3, 1.3, 3800, .034, .32] }; // decay times: listening room .2-.4 s (EBU), concert hall about 2 s (Beranek), churches 1.2-3.5 s
+const SPACES = { room: [.35, .3, 6500, .004, .5], plate: [2.05, .6, 9000, .008, .36], hall: [2.5, 1, 5200, .024, .36], church: [4.1, 1.3, 3800, .034, .32] }; // decay times: listening room .2-.4 s (EBU), concert hall about 2 s (Beranek), churches 1.2-3.5 s
 // Eight delay lines that feed each other through a matrix without zeros, about one second in all (Jot 1992), behind four
 // diffusers with Dattorro's lengths, slowly moving so nothing rings
 function space(inL, inR, [rt, size, high, wait, level]) {
   const N = inL.length, oL = new Float32Array(N), oR = new Float32Array(N), T = [3089, 3581, 4201, 4801, 5351, 5903, 6449, 7019].map(x => Math.round(x * size * SR / 44100)), bufs = T.map(d => new Float32Array(d + 64)), g = T.map(d => 10 ** (-3 * d / SR / rt)), lp = new Float64Array(8), y = new Float64Array(8), pre = Math.round(wait * SR), dampC = 1 - Math.exp(-TAU * high / SR);
-  const ap = [[142, .7], [107, .7], [379, .6], [277, .6]].flatMap(([d, k]) => [0, 1].map(c => ({ b: new Float32Array(Math.round((d + c * 13) * SR / 44100)), i: 0, k, c }))), er = [[.0043, .8, .3], [.0117, .3, .7], [.0191, .55, .2], [.0273, .2, .5], [.041, .3, .12], [.058, .1, .24]].map(([t, a, c]) => [Math.round(t * size * SR) + pre, a, c]), hp = [new Svf(), new Svf()]; hp.forEach(h => h.set(200, .7));
+  const ap = [[210, .75], [159, .75], [562, .625], [410, .625]].flatMap(([d, k]) => [0, 1].map(c => ({ b: new Float32Array(Math.round((d + c * 13) * SR / 44100)), i: 0, k, c }))), er = [[.0043, .8, .3], [.0117, .3, .7], [.0191, .55, .2], [.0273, .2, .5], [.041, .3, .12], [.058, .1, .24]].map(([t, a, c]) => [Math.round(t * size * SR) + pre, a, c]), hp = [new Svf(), new Svf()]; hp.forEach(h => h.set(200, .7));
+  const rs = new Float64Array(8), rc = new Float64Array(8), cw = Float64Array.from(rs, (_, k) => Math.cos(TAU * (.31 + k * .077) / SR)), sw = Float64Array.from(rs, (_, k) => Math.sin(TAU * (.31 + k * .077) / SR));
   for (let n = 0; n < N; n++) {
+    if ((n & 4095) === 0) for (let k = 0; k < 8; k++) { const ph = TAU * (.31 + k * .077) * n / SR + k; rs[k] = Math.sin(ph); rc[k] = Math.cos(ph); } // exact again every 4096 samples
     let a = n >= pre ? inL[n - pre] : 0, c = n >= pre ? inR[n - pre] : 0;
     for (const q of ap) { const x = q.c ? c : a, z = q.b[q.i], w = x + z * q.k; q.b[q.i] = w; if (++q.i === q.b.length) q.i = 0; if (q.c) c = z - w * q.k; else a = z - w * q.k; }
-    let sum = 0; for (let k = 0; k < 8; k++) { const B = bufs[k], m = 12 + 9 * Math.sin(TAU * (.31 + k * .077) * n / SR + k), d = T[k] + m, r = n - d, i = Math.floor(r), u = r - i, len = B.length, j = ((i % len) + len) % len, x = B[j] * (1 - u) + B[(j + 1) % len] * u; lp[k] += (x - lp[k]) * dampC; y[k] = lp[k] * g[k]; sum += y[k]; }
+    let sum = 0; for (let k = 0; k < 8; k++) { const B = bufs[k], m = 12 + 9 * rs[k], d = T[k] + m; { const c0 = rc[k] * cw[k] - rs[k] * sw[k]; rs[k] = rs[k] * cw[k] + rc[k] * sw[k]; rc[k] = c0; } const r = n - d, i = Math.floor(r), u = r - i, len = B.length, j = ((i % len) + len) % len, x = B[j] * (1 - u) + B[(j + 1) % len] * u; lp[k] += (x - lp[k]) * dampC; y[k] = lp[k] * g[k]; sum += y[k]; }
     sum *= .25; for (let k = 0; k < 8; k++) bufs[k][n % bufs[k].length] = (k % 2 ? c : a) * .5 + y[k] - sum;
     let l = (y[0] + y[2] - y[4] + y[6]) * level, r = (y[1] + y[3] - y[5] + y[7]) * level; for (const [d, e, f] of er) if (n >= d) { l += inL[n - d] * e * .22 + inR[n - d] * f * .22; r += inR[n - d] * e * .22 + inL[n - d] * f * .22; }
     hp[0].run(l); hp[1].run(r); oL[n] = hp[0].hp; oR[n] = hp[1].hp;
@@ -629,7 +633,7 @@ export function render(text, opt = {}) {
     if (sweep) { const fl = new Svf(), fr = new Svf(); for (let i = 0; i < N; i++) { const c = sweep[i >> 4]; if ((i & 15) === 0) { fl.set(c, .8); fr.set(c, .8); } const l = fl.run(L[i]), q = fr.run(R[i]); if (c < 19000) { L[i] = l; R[i] = q; } } }
     const g = db(v.gain), a = (v.pan + 1) * Math.PI / 4, gl = Math.cos(a) * Math.SQRT2 * g, gr = Math.sin(a) * Math.SQRT2 * g, xl = new Svf(), xr = new Svf(); xl.set(200, .7); xr.set(200, .7);
     for (let i = 0; i < N; i++) { const lo = 1 - v.duck * duck[i], hi = 1 - v.duck * .3 * duck[i]; if (v.duck) { xl.run(L[i]); xr.run(R[i]); L[i] = xl.lp * lo + (L[i] - xl.lp) * hi; R[i] = xr.lp * lo + (R[i] - xr.lp) * hi; } const k = secGain[i]; L[i] *= gl * k; R[i] *= gr * k; mL[i] += L[i]; mR[i] += R[i]; if (song.punch && DRUMS.has(v.kind)) { drL[i] += L[i]; drR[i] += R[i]; } rL[i] += L[i] * v.reverb; rR[i] += R[i] * v.reverb; dL[i] += L[i] * v.delay; dR[i] += R[i] * v.delay; }
-    info[name] = { notes: evs.length, level: rms(L, R), peak: peakOf(L, R), low: evs.reduce((x, e) => Math.min(x, e.midi), 999), high: evs.reduce((x, e) => Math.max(x, e.midi), 0), drum: DRUMS.has(v.kind), out: evs.filter(e => e.out).length };
+    info[name] = { notes: evs.length, level: rms(L, R), peak: peakOf(L, R), low: evs.reduce((x, e) => Math.min(x, e.midi), 999), high: evs.reduce((x, e) => Math.max(x, e.midi), 0), drum: DRUMS.has(v.kind), out: evs.filter(e => e.out).length, melody: evs.length > 3 && evs.every(e => !e.by) && Math.min(...evs.map(e => e.midi)) >= 55 };
     if (v.kind === 'rec') { const ms = BANK.get(v.file).zones.map(z => z.m), lo = Math.min(...ms), hi = Math.max(...ms), t = v.tune || 0; if (info[name].low + t < lo - 3 || info[name].high + t > hi + 3) info[name].far = `${midiName(Math.round(lo))} to ${midiName(Math.round(hi))}`; }
     if (opt.stems) stems[name] = [L, R];
   }
@@ -649,7 +653,7 @@ export function render(text, opt = {}) {
   // loudness, then limiter, twice: limiting changes the loudness a little
   let reduced = 0; const oL = Float32Array.from(mL), oR = Float32Array.from(mR); let gain = db(song.loudness - lufs(mL, mR));
   const top = db(song.loudness > -14 ? -2.1 : -1.1); let ceil = top; // true peak allowed: -1 dB, or -2 dB for louder masters, as streaming services ask
-  for (let pass = 0; pass < 4; pass++) { { const c = db(-2.5), cl = x => (Math.abs(x) <= c ? x : Math.sign(x) * (c + (1 - c) * Math.tanh((Math.abs(x) - c) / (1 - c)))); for (let i = 0; i < N; i++) { mL[i] = cl(oL[i] * gain); mR[i] = cl(oR[i] * gain); } } reduced = limit(mL, mR, ceil); { const tp = truePeak(mL, mR); if (tp > top) ceil *= top / tp; } gain *= db(clamp(song.loudness - lufs(mL, mR), -6, 3)); }
+  for (let pass = 0; pass < 4; pass++) { { const c = db(-2.5), cl = x => (Math.abs(x) <= c ? x : Math.sign(x) * (c + (1 - c) * Math.tanh((Math.abs(x) - c) / (1 - c)))); for (let i = 0; i < N; i++) { mL[i] = cl(oL[i] * gain); mR[i] = cl(oR[i] * gain); } } reduced = limit(mL, mR, ceil); { const tp = truePeak(mL, mR), off = song.loudness - lufs(mL, mR); if (tp > top) ceil *= top / tp; else if (Math.abs(off) < .01) break; gain *= db(clamp(off, -6, 3)); } }
   { const tp = truePeak(mL, mR); if (tp > top) for (let i = 0; i < N; i++) { mL[i] *= top / tp; mR[i] *= top / tp; } } // whatever is left over after the last pass
   const tail = song.loop ? 0 : Math.min(N, Math.round(.02 * SR)); for (let i = 0; i < tail; i++) { mL[N - 1 - i] *= i / tail; mR[N - 1 - i] *= i / tail; }
   return { L: mL, R: mR, song, sch, dur, stems, report: listen(mL, mR, song, sch, info, reduced, dur) };
@@ -681,6 +685,7 @@ function listen(L, R, song, sch, info, reduced, dur) {
   const top = Math.max(...Object.values(info).map(x => x.level), 1e-9), topPeak = Math.max(...Object.values(info).map(x => x.peak), 1e-9);
   for (const [k, x] of Object.entries(info)) {
     const rel = toDb(x.level / top); tr[k] = { notes: x.notes, level_db: +rel.toFixed(1), ...(x.drum ? {} : { range: `${midiName(x.low)}-${midiName(x.high)}` }) };
+    if (x.melody && rel < -14 && !x.drum) notes.push(`${k} carries a written melody but sits ${Math.round(-rel)} dB under the loudest track. Raise its gain or lower the accompaniment`);
     if (x.far) notes.push(`${k} plays ${midiName(x.low)} to ${midiName(x.high)}, but the real instrument was recorded from ${x.far}. Notes far outside that sound fake. Move them, or pick another instrument`);
     if (x.out) notes.push(`${k}: ${x.out} of ${x.notes} notes are outside ${NAMES[song.root]} ${song.scale} and the chord. Fine if you meant it`);
     const under = x.drum ? toDb(x.peak / topPeak) : rel; // drums and effects are short, so compare their peaks
@@ -702,7 +707,7 @@ function listen(L, R, song, sch, info, reduced, dur) {
 export function formatReport(r) {
   const w = Math.max(...Object.keys(r.tracks).map(k => k.length), 4);
   return [`${r.title}: ${r.seconds}s, ${r.bpm} bpm, ${r.key}`, `loudness ${r.loudness_lufs} LUFS, peak ${r.peak_db} dB, low/mid/high ${r.balance_percent.low}/${r.balance_percent.mid}/${r.balance_percent.high}%`,
-    r.sections.length ? `sections ${r.sections.join(' ')}` : '', ...Object.entries(r.tracks).map(([k, t]) => `  ${k.padEnd(w)} ${String(t.notes).padStart(4)} notes ${String(t.level_db).padStart(6)} dB ${t.range || ''}`.trimEnd()),
+    r.sections.length ? `sections ${r.sections.join(' ')}` : '', 'tracks, level against the loudest one:', ...Object.entries(r.tracks).map(([k, t]) => `  ${k.padEnd(w)} ${String(t.notes).padStart(4)} notes ${String(t.level_db).padStart(6)} dB ${t.range || ''}`.trimEnd()),
     ...(r.check.length ? ['check:', ...r.check.map(x => `  - ${x}`)] : ['check: nothing stands out'])].filter(Boolean).join('\n');
 }
 
@@ -766,7 +771,7 @@ export const MOODS = {
     full: ['kick x.......o.......', 'rim ....o.......o...', 'shaker o.o.o.o.o.o.o.o.', 'bass root x.....x...x.....', 'pad hold', 'guitar arp updown 8'],
     live: { voices: 'voice soft = grand reverb=.3 gain=-9', intro: ['cellos hold'], full: ['shaker o.o.o.o.o.o.o.o.', 'upbass root x.....x...x.....', 'cellos hold', 'harp arp updown 8'] },
     tune: ['soft', ['F#5:2 -:2', '-:1 D5:1 F#5:1 -:1', 'B4:2 D5:1 -:1', 'E5:3 -:1'], ['D5:1 F#5:1 A5:2', 'E5:1.5 C#5:.5 E5:2', 'C#5:2 A4:1 -:1', 'D5:3 -:1']] },
-  dark: { bpm: [84, 104], key: 'C minor', a: 'Cm9 Abmaj7 Fm9 Gm7', b: 'Abmaj7 Bb Cm9 Cm9',
+  dark: { bpm: [84, 104], key: 'C minor', a: 'Cm7 Abmaj7 Fm9 Gm7', b: 'Abmaj7 Bb Cm7 Cm7',
     voices: 'voice pulse = bass cutoff=1500 gain=-12\nvoice glass = bell gain=-16 delay=.4', intro: ['pad hold', 'pulse root x.x.x.x.x.x.x.x.'],
     full: ['kick x.....x.x.......', 'snare ....x.......x...', 'hat x.x.x.x.x.x.x.x.', 'pulse root x.x.x.x.x.x.x.x.', 'pad hold', 'strings hold'],
     live: { voices: 'voice pulse = bass cutoff=1500 gain=-12\nvoice glass = harp gain=-9 delay=.3', intro: ['cellos hold', 'pulse root x.x.x.x.x.x.x.x.'], full: ['kitkick x.....x.x.......', 'kitsnare ....x.......x...', 'kithat x.o.x.o.x.o.x.o.', 'pulse root x.x.x.x.x.x.x.x.', 'cellos hold', 'violins hold'] },
@@ -780,7 +785,7 @@ export const MOODS = {
     voices: 'voice brass = lead cutoff=2400 attack=.05 gain=-13 delay=.05 reverb=.4\nvoice low = strings center=48 gain=-17', intro: ['low hold', 'strings arp updown 16'],
     full: ['kick X.....x.X.......', 'tom ....x..x....x.xx', 'crash x...............................................................', 'bass root x...x...x...x...', 'low hold', 'strings arp updown 16'],
     live: { voices: 'voice brass = horns gain=-8\nvoice low = cellos', intro: ['low hold', 'violins arp updown 16'], full: ['livekick X.....x.X.......', 'livetom ....x..x....x.xx', 'livecrash x...............................................................', 'trombone root x...x...x...x...', 'low hold', 'violins arp updown 16'] },
-    tune: ['brass', ['-:4', '-:4', '-:4', '-:4'], ['D5:1.5 F5:.5 D5:2', 'E5:1.5 G5:.5 E5:2', 'F5:1 A5:1 D6:2', 'C6:3 -:1']] },
+    tune: ['brass', ['p D4:3 -:1', '-:4', 'F4:3 -:1', '-:4'], ['f D4:1.5 F4:.5 D4:2', 'E4:1.5 G4:.5 E4:2', 'F4:1 A4:1 D5:2', 'C5:3 -:1']] },
 };
 export function compose({ seconds, cuts = [], mood = 'upbeat', title = 'Soundtrack', synth = false }) { // synth: no recorded instruments, so nothing to fetch
   const m0 = Object.hasOwn(MOODS, mood) ? MOODS[mood] : null, m = m0 && !synth ? { ...m0, ...m0.live } : m0; if (!m) throw new Error(`unknown mood "${mood}". Use one of: ${Object.keys(MOODS).join(' ')}`);
@@ -799,8 +804,10 @@ export function compose({ seconds, cuts = [], mood = 'upbeat', title = 'Soundtra
   const end = bars - n1 >= 4 ? 1 : 0, parts = []; let left = bars - n1 - end, k = 0;
   const line = (tune, n) => { const x = Array.from({ length: n }, (_, i) => tune[i % 4]); return `  ${m.tune[0]} ${x.join(' | ')}`; };
   const section = (name, n, chords, lines, tune, opt = '') => { parts.push(`section ${name} ${n}${opt}\n  chords ${chords}\n${lines.map(l => `  ${l}`).join('\n')}${tune && !tune.every(x => x === '-:4') ? `\n${line(tune, n)}` : ''}`); };
-  if (n1) section('intro', n1, m.a, m.intro, n1 > 2 ? m.tune[1] : null);
-  while (left > 0) { const n = left > 11 ? 8 : left; section(`part${++k}`, n, k % 2 ? m.b : m.a, m.full, k % 2 ? m.tune[2] : m.tune[1], ' gain=1'); left -= n; }
+  const fill = n => (mood === 'calm' || mood === 'epic' || n < 2 ? [] : [`${synth ? 'tom' : 'kittom'} ${'................ '.repeat(n - 1)}..........x.x.xX`]); // a fill into the next section
+  if (n1 >= 6) { section('intro', n1 - 4, m.a, m.intro, m.tune[1]); section('build', 4, m.a, [...new Set([...m.intro, m.full[2], m.full[3]])], m.tune[1]); }
+  else if (n1) section('intro', n1, m.a, m.intro, n1 > 2 ? m.tune[1] : null);
+  while (left > 0) { const n = left > 11 ? 8 : left; section(`part${++k}`, n, k % 2 ? m.b : m.a, [...m.full, ...fill(n)], k % 2 ? m.tune[2] : m.tune[1], ' gain=1'); left -= n; }
   if (end) section('finish', 1, m.a.split(' ')[0], [/kick$/.test(m.full[0].split(' ')[0]) ? `${m.full[0].split(' ')[0]} X...............` : m.full[0], 'crash x...............', 'bass root x...............', 'pad hold'].map(l => (synth ? l : l.replace('crash x', 'livecrash x').replace('pad hold', 'cellos hold').replace('bass root', 'upbass root'))));
   const cue = []; let side = -1, last = -9;
   for (const c of hits) {
@@ -827,17 +834,19 @@ export async function watch(file) { // length, sound and cuts of a video
   if (info.streams.some(s => s.codec_type === 'audio')) {
     const b = await tool('ffmpeg', ['-v', 'error', '-i', url, '-map', '0:a:0', '-ac', '1', '-ar', String(SR), '-f', 'f32le', '-'], true), x = new Float32Array(b.length >> 2);
     for (let i = 0; i < x.length; i++) x[i] = b.readFloatLE(i * 4);
-    const l = x.length ? lufs(x, x) : -Infinity; if (l > -50) voice = l;
+    const l = x.length ? lufs(x, x) : -Infinity; if (l > -38) voice = l; // quieter than that is room noise, not something to stay under
   }
   return { seconds, cuts, sound: voice !== null, voice };
 }
-export async function score(file, { out, mood = 'upbeat', cuts, tune, force, synth } = {}) {
-  const fs = await import('node:fs'), path = await import('node:path'), os = await import('node:os'), p = path.parse(file);
+export async function score(file, { out, mood = 'upbeat', cuts, tune, force, synth, seconds } = {}) {
+  const fs = await import('node:fs'), path = await import('node:path'), os = await import('node:os');
+  if (!file) return scoreAudio({ out, mood, cuts, tune, force, synth, seconds });
+  const p = path.parse(file);
   if (/^[a-z][\w+.-]+:\/\//i.test(out || '')) throw new Error('the output must be a file on this machine, not an address');
   const target = path.resolve(out || path.join(p.dir, `${p.name}-scored.mp4`)), notes = target.replace(/\.[^./\\]*$/, '') + '.tune';
   if (target === path.resolve(file)) throw new Error('the output would replace your video. Give another name with -o');
   if (!/\.(mp4|mov|mkv)$/i.test(target)) throw new Error('the output must end in .mp4, .mov or .mkv');
-  const v = await watch(file), list = cuts?.length ? cuts : v.cuts;
+  const v = await watch(file), list = cuts?.length ? cuts : v.cuts; checkCuts(cuts, v.seconds);
   const make = synth => compose({ seconds: v.seconds, cuts: list, mood, synth, title: p.name.replace(/[^\w -]/g, ' ').trim() || 'Soundtrack' });
   let text = tune ? fs.readFileSync(tune, 'utf8') : make(synth), note = '';
   if (!tune && !synth) try { await prepare(text, m => console.error(m)); } catch (e) { text = make(true); note = `${e.message}. Used synthesized sounds instead`; }
@@ -845,12 +854,27 @@ export async function score(file, { out, mood = 'upbeat', cuts, tune, force, syn
   const song = parse(text); song.length ??= v.seconds; await prepare(song); const r = render(song), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tunesmith-'));
   try {
     const a = path.join(dir, 'a.wav'); fs.writeFileSync(a, wav(r.L, r.R)); // music sits under any sound the video already has
-    await tool('ffmpeg', ['-v', 'error', '-y', '-i', `file:${path.resolve(file)}`, '-i', a, ...(v.sound ? ['-filter_complex', `[1:a]volume=${clamp(v.voice + 1, -30, 0).toFixed(1)}dB[m];[0:a:0][m]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.89:level=0[o]`, '-map', '0:v:0', '-map', '[o]'] : ['-map', '0:v:0', '-map', '1:a']), '-c:v', 'copy', '-c:a', 'aac', '-b:a', '224k', '-t', String(v.seconds), '-movflags', '+faststart', `file:${target}`]);
+    await tool('ffmpeg', ['-v', 'error', '-y', '-i', `file:${path.resolve(file)}`, '-i', a, ...(v.sound ? ['-filter_complex', `[1:a]volume=${clamp(v.voice + 1, -12, 0).toFixed(1)}dB[m];[0:a:0][m]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.89:level=0[o]`, '-map', '0:v:0', '-map', '[o]'] : ['-map', '0:v:0', '-map', '1:a']), '-c:v', 'copy', '-c:a', 'aac', '-b:a', '224k', '-t', String(v.seconds), '-movflags', '+faststart', `file:${target}`]);
+    const peak = await tool('ffmpeg', ['-v', 'error', '-i', `file:${target}`, '-map', '0:a:0', '-f', 'f32le', '-ac', '2', '-ar', String(SR), '-'], true), q = new Float32Array(peak.length >> 2); for (let i = 0; i < q.length; i++) q[i] = peak.readFloatLE(i * 4);
+    const tp = toDb(truePeak(q, new Float32Array(0))); // AAC raises peaks: check the finished file and encode once more if it went over
+    if (tp > -1) { const fix = `${target}.fix${path.extname(target)}`; await tool('ffmpeg', ['-v', 'error', '-y', '-i', `file:${target}`, '-c:v', 'copy', '-af', `volume=${(-1.4 - tp).toFixed(2)}dB`, '-c:a', 'aac', '-b:a', '224k', '-movflags', '+faststart', `file:${fix}`]); fs.renameSync(fix, target); }
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   if (!tune) fs.writeFileSync(notes, text);
-  return { target, notes: tune || notes, text, report: r.report, cuts: list.map(c => c.t ?? c), seconds: v.seconds, sound: v.sound, voice: v.voice, note };
+  return { target, notes: tune || notes, given: !!tune, text, report: r.report, cuts: list.map(c => c.t ?? c), seconds: v.seconds, sound: v.sound, voice: v.voice, note };
 }
-const scored = r => `${r.note ? `${r.note}\n` : ''}${r.cuts.length ? `cuts at ${r.cuts.map(t => `${t}s`).join(' ')}` : 'no cuts found: give them with cuts'}${r.sound ? '\nthis video had sound already, so the music is mixed under it' : ''}\n${formatReport(r.report)}\nwrote ${r.target}\nwrote ${r.notes}  (edit it, then score again with this file)`;
+const checkCuts = (cuts, seconds) => { for (const c of cuts || []) if (!(c > 0 && c < seconds)) throw new Error(`the cut at ${c}s is outside the video, which lasts ${+seconds.toFixed(2)}s`); };
+async function scoreAudio({ out, mood, cuts, tune, force, synth, seconds }) { // the soundtrack alone, from scene times: nothing to render first
+  const fs = await import('node:fs'), path = await import('node:path'); cuts ||= [];
+  if (!(seconds > 0)) throw new Error('give a video, or its length: tunesmith score --seconds 20 --cuts 4,8,14 -o music.wav');
+  if (!out || /\.(mp4|mov|mkv)$/i.test(out)) throw new Error('without a video, -o must be an audio file such as music.wav');
+  checkCuts(cuts, seconds);
+  const notes = path.resolve(out).replace(/\.[^./\\]*$/, '') + '.tune'; if (!force) for (const f of tune ? [out] : [out, notes]) if (fs.existsSync(f)) throw new Error(`${f} already exists. Add --force to replace it`);
+  const make = s => compose({ seconds, cuts, mood, synth: s, title: path.parse(out).name }); let text = tune ? fs.readFileSync(tune, 'utf8') : make(synth), note = '';
+  if (!tune && !synth) try { await prepare(text, m => console.error(m)); } catch (e) { text = make(true); note = `${e.message}. Used synthesized sounds instead`; }
+  const song = parse(text); song.length ??= seconds; await prepare(song); const r = render(song); await save(r, out); if (!tune) fs.writeFileSync(notes, text);
+  return { target: path.resolve(out), notes: tune || notes, given: !!tune, text, report: r.report, cuts, seconds, sound: false, note };
+}
+const scored = r => `${r.note ? `${r.note}\n` : ''}${r.cuts.length ? `cuts at ${r.cuts.map(t => `${t}s`).join(' ')}` : 'no cuts found. Fades are not detected: give the times with --cuts 4,8,14'}${r.sound ? '\nthis video had sound already, so the music is mixed under it' : ''}\n${formatReport(r.report)}\nwrote ${r.target}\n${r.given ? 'used' : 'wrote'} ${r.notes}${r.given ? '' : '  (edit it, then score again with --tune)'}`;
 
 export const SPEC = `tunesmith ${VERSION}: write a text file, get finished audio.
 
@@ -902,6 +926,8 @@ COMMANDS
   tunesmith song.tune --stems dir     one file per track
   tunesmith score video.mp4           music for a silent video, with sounds on its cuts. Needs ffmpeg
         --mood ${Object.keys(MOODS).join('|')}  --cuts 4,8,14  --tune edited.tune  -o out.mp4
+  tunesmith score --seconds 20 --cuts 4,8,14 -o music.wav   the soundtrack alone, before any video
+        is rendered. Frames work too: --fps 30 --seconds 600f --cuts 120f,240f
   tunesmith sfx whoosh -o whoosh.wav  one sound effect. pitch=3 len=2 also work
   tunesmith spec                      this page
   tunesmith mcp                       run as an MCP server
@@ -916,14 +942,15 @@ CRAFT   What makes music sound programmed is flat loudness and exposed fake inst
         Read "check" in the report, fix it, render again.`;
 
 /* ---------- fetching recorded instruments ---------- */
-export const FILES = { cellos: ['09e2446da7e005fa89a2d4618e61419d1d1dd799b492bc3df6eb37de7ff346c3', 9631142], clarinet: ['96141361eeabd4ffce751604303e2900f2b445129ad6312830c92f5bd688da5c', 5734391], drumkit: ['1f1b2e8e2ece97648bce574f211936912390bad73a133c53dbb59e0ce7c005b4', 12643107], ebass: ['4a59d650ccae7f153c71795848fe47f467e622754ced8888a1ffd8dbacafe8ef', 3998844], eguitar: ['3166e6f7df78d609973715bca5ac62469bccebb4890187b654bb5c8d8f8555e0', 7161837], flute: ['59054bfc73d680a6f77c31cd2820274e0c382c68847c6fd01e51d6e7de0f3482', 3870103], fmpiano: ['ad91eb6390053398f3308f5278097783f854e779445f888507a690c60e511e11', 6338544], grand: ['b37f476117da5c8237a8b0dd4eeb0e85ee747f3b509867888f04425cf0a50d2e', 12864807], harp: ['5363a61ebed57638705312ad71719a1fbdb7b63ae3a2003c1c2b1a1511f80746', 8278052], horns: ['493d8818c7d545f94f95038966c580cdb16c4d6e2ee856050fe58c4912d72e7c', 5596601], livedrums: ['455d1c83e41e8122cb8e4783da88fd2eb55b4d21dc2ada1d1b6acae8344a2384', 3549076], marimba: ['022a46427a80015028b7c4e8387a6c04bbab32f4c390fa02206e239d15572abf', 1350727], oboe: ['83adcc017e7863852881f1480d6da1752a1aefdb6863a693406ca3ef96241f57', 4648637], pizz: ['6e6b069ba194870aaeca5f2bcada71230d68a82a6edab85331ee0966ce701b44', 1910705], sax: ['2b066f698db4a91c3b6697ae1832881f02aeedb0d1d1ab930a2a189a53beafd4', 3628916], trombone: ['c0bfc71072ee8d5885d927b9fbc9f41612760b1ffa0dab14c9fb471c0ff8fe13', 3823383], trumpet: ['efa03b483eb6410b33c3a63fd6d69fd0b85bb28156b373aaf9ecb95245e69acc', 6056784], upbass: ['f5c9715b8b23ba978be3943dffab1417eb0379ee9218d13f41c41a490610d528', 2089948], upright: ['5ea017bd46c48e8dff2310bd02219b1763a1995a45e20e52fbba03726150ef0a', 4868233], vibes: ['c186812e2b22795d5a6f03965396362e8b38c02865c4aebdd51b5b800562cf9c', 5647623], violin: ['4157f164e12411b216f16ffd34214213b24b3f8f5e4a362f42e1ac5c65aec12f', 7610858], violins: ['a1ff69ff409eab3ecaf83ed17c5fd23ecea20b756daff7c89380be928a58843f', 8301477] }; // written by tools/build-instruments.py
-const STORE = 'https://raw.githubusercontent.com/7h30th3r0n3/tunesmith/instruments-1/';
+export const FILES = { cellos: ['09e2446da7e005fa89a2d4618e61419d1d1dd799b492bc3df6eb37de7ff346c3', 9631142], clarinet: ['96141361eeabd4ffce751604303e2900f2b445129ad6312830c92f5bd688da5c', 5734391], drumkit2: ['627d94eb70d0d6a44bae716d9b6a6b39e27416db0edf6eaf6be0347a68bbedb6', 12615350], ebass: ['4a59d650ccae7f153c71795848fe47f467e622754ced8888a1ffd8dbacafe8ef', 3998844], eguitar: ['3166e6f7df78d609973715bca5ac62469bccebb4890187b654bb5c8d8f8555e0', 7161837], flute: ['59054bfc73d680a6f77c31cd2820274e0c382c68847c6fd01e51d6e7de0f3482', 3870103], fmpiano: ['ad91eb6390053398f3308f5278097783f854e779445f888507a690c60e511e11', 6338544], grand: ['b37f476117da5c8237a8b0dd4eeb0e85ee747f3b509867888f04425cf0a50d2e', 12864807], harp: ['5363a61ebed57638705312ad71719a1fbdb7b63ae3a2003c1c2b1a1511f80746', 8278052], horns: ['493d8818c7d545f94f95038966c580cdb16c4d6e2ee856050fe58c4912d72e7c', 5596601], livedrums: ['455d1c83e41e8122cb8e4783da88fd2eb55b4d21dc2ada1d1b6acae8344a2384', 3549076], marimba: ['022a46427a80015028b7c4e8387a6c04bbab32f4c390fa02206e239d15572abf', 1350727], oboe: ['83adcc017e7863852881f1480d6da1752a1aefdb6863a693406ca3ef96241f57', 4648637], pizz: ['6e6b069ba194870aaeca5f2bcada71230d68a82a6edab85331ee0966ce701b44', 1910705], sax: ['2b066f698db4a91c3b6697ae1832881f02aeedb0d1d1ab930a2a189a53beafd4', 3628916], trombone: ['c0bfc71072ee8d5885d927b9fbc9f41612760b1ffa0dab14c9fb471c0ff8fe13', 3823383], trumpet: ['efa03b483eb6410b33c3a63fd6d69fd0b85bb28156b373aaf9ecb95245e69acc', 6056784], upbass: ['f5c9715b8b23ba978be3943dffab1417eb0379ee9218d13f41c41a490610d528', 2089948], upright: ['5ea017bd46c48e8dff2310bd02219b1763a1995a45e20e52fbba03726150ef0a', 4868233], vibes: ['c186812e2b22795d5a6f03965396362e8b38c02865c4aebdd51b5b800562cf9c', 5647623], violin: ['4157f164e12411b216f16ffd34214213b24b3f8f5e4a362f42e1ac5c65aec12f', 7610858], violins: ['a1ff69ff409eab3ecaf83ed17c5fd23ecea20b756daff7c89380be928a58843f', 8301477] }; // written by tools/build-instruments.py
+const env = k => (typeof process !== 'undefined' ? process.env?.[k] : undefined);
+const STORE = (env('TUNESMITH_STORE') || 'https://raw.githubusercontent.com/7h30th3r0n3/tunesmith/instruments-1').replace(/\/?$/, '/'); // set TUNESMITH_STORE to your own mirror
 export const needs = text => { const song = typeof text === 'string' ? parse(text) : text; return [...new Set(song.play.flatMap(s => song.sections[s].parts.map(p => song.voices[p.voice].file)).filter(f => f && !BANK.has(f)))]; };
 const nodeOnly = typeof process !== 'undefined' && !!process.versions?.node;
 export async function prepare(text, say = () => {}) { // loads what a song needs. Fetched once, checked, then kept on this machine
   const list = needs(text); await Promise.all(list.map(async name => {
     const [sha, size] = FILES[name], url = `${STORE}${name}.bin`, sum = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join('');
-    const get = async () => { say(`fetching ${name}, ${(size / 1e6).toFixed(1)} MB, only this once`); let r; try { r = await fetch(url); } catch { throw new Error(`could not fetch the ${name} recording. Go online once, or use a synthesized sound`); } if (!r.ok) throw new Error(`could not fetch the ${name} recording (${r.status})`); const b = new Uint8Array(await r.arrayBuffer()); if (await sum(b) !== sha) throw new Error(`the ${name} recording arrived damaged. Try again`); return b; };
+    const get = async () => { if (env('TUNESMITH_OFFLINE')) throw new Error(`the ${name} recording is not on this machine and TUNESMITH_OFFLINE is set. Fetch it once without it, copy it into the cache folder, or use synthesized sounds`); say(`fetching ${name}, ${(size / 1e6).toFixed(1)} MB, only this once`); let r; try { r = await fetch(url); } catch { throw new Error(`could not fetch the ${name} recording. Go online once, or use a synthesized sound`); } if (!r.ok) throw new Error(`could not fetch the ${name} recording (${r.status})`); const b = new Uint8Array(await r.arrayBuffer()); if (await sum(b) !== sha) throw new Error(`the ${name} recording arrived damaged. Try again`); return b; };
     let b = null;
     if (nodeOnly) {
       const fs = await import('node:fs'), path = await import('node:path'), os = await import('node:os'), dir = process.env.TUNESMITH_INSTRUMENTS || path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'tunesmith'), f = path.join(dir, `${name}-${sha.slice(0, 12)}.bin`);
@@ -968,23 +995,28 @@ function sfxText(name, opts = []) {
 async function mcp() { // Model Context Protocol over stdio: one JSON message per line
   const { createInterface } = await import('node:readline'), path = await import('node:path');
   const str = description => ({ type: 'string', description }), num = description => ({ type: 'number', description });
-  const file = str('Where to write the result. The ending picks the format: .wav .mid, or with ffmpeg .mp3 .m4a .ogg .flac .mp4');
+  const file = str('Where to write the result. The ending picks the format: .wav .mid, or with ffmpeg .mp3 .m4a .ogg .flac .mp4. An existing file is kept unless force is true');
   const tools = [
     { name: 'tunesmith_spec', description: 'The tunesmith music language on one page. Read it once before writing a song.', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true } },
-    { name: 'tunesmith_render', description: 'Turn tunesmith text into finished audio, and get a report on loudness, balance and out-of-key notes. Fix what "check" says and render again. Leave out path for the report alone.', inputSchema: { type: 'object', properties: { text: str('The song in the tunesmith language'), path: file }, required: ['text'] } },
-    { name: 'tunesmith_sfx', description: `Write one sound effect to a file. Names: ${Object.entries(SFX).map(([k, s]) => `${k} (${s.about})`).join(', ')}`, inputSchema: { type: 'object', properties: { name: { type: 'string', enum: Object.keys(SFX) }, path: file, pitch: num('Semitones, -36 to 36'), len: num('Length multiplier, .2 to 6') }, required: ['name', 'path'] } },
+    { name: 'tunesmith_render', description: 'Turn tunesmith text into finished audio, and get a report on loudness, balance and out-of-key notes. Fix what "check" says and render again. Leave out path for the report alone.', inputSchema: { type: 'object', properties: { text: str('The song in the tunesmith language'), path: file, force: { type: 'boolean', description: 'Replace an existing file' } }, required: ['text'] } },
+    { name: 'tunesmith_sfx', description: `Write one sound effect to a file. Names: ${Object.entries(SFX).map(([k, s]) => `${k} (${s.about})`).join(', ')}`, inputSchema: { type: 'object', properties: { name: { type: 'string', enum: Object.keys(SFX) }, path: file, pitch: num('Semitones, -36 to 36'), len: num('Length multiplier, .2 to 6'), force: { type: 'boolean', description: 'Replace an existing file' } }, required: ['name', 'path'] } },
   ];
-  tools.push({ name: 'tunesmith_score', description: 'Give a silent video a soundtrack. Finds the cuts, writes music that opens up on the main one, puts a sound on each, and saves a new video plus the .tune text to edit. To revise, change the .tune file and call again with tune set. Needs ffmpeg.', inputSchema: { type: 'object', properties: { video: str('Path of the video'), path: str('Where to write the new video, .mp4 .mov or .mkv'), mood: { type: 'string', enum: Object.keys(MOODS) }, cuts: { type: 'array', items: { type: 'number' }, description: 'Cut times in seconds, if you know them' }, tune: str('An edited .tune file to use in place of a new one'), force: { type: 'boolean', description: 'Replace existing output files' }, synth: { type: 'boolean', description: 'Use only synthesized sounds, so nothing is fetched' } }, required: ['video'] } });
+  tools.push({ name: 'tunesmith_score', description: 'Give a silent video a soundtrack. Finds the cuts, writes music that opens up on the main one, puts a sound on each, and saves a new video plus the .tune text to edit. To revise, change the .tune file and call again with tune set. Needs ffmpeg.', inputSchema: { type: 'object', properties: { video: str('Path of the video. Leave it out to get the soundtrack alone from seconds and cuts'), seconds: num('Length in seconds, when there is no video yet. Then path must be an audio file such as music.wav'), path: str('Where to write the new video, .mp4 .mov or .mkv'), mood: { type: 'string', enum: Object.keys(MOODS) }, cuts: { type: 'array', items: { type: 'number' }, description: 'Cut times in seconds, if you know them' }, tune: str('An edited .tune file to use in place of a new one'), force: { type: 'boolean', description: 'Replace existing output files' }, synth: { type: 'boolean', description: 'Use only synthesized sounds, so nothing is fetched' } }, } });
   const run = async (name, a) => {
     a ??= {};
-    if (name === 'tunesmith_score') { if (typeof a.video !== 'string' || !a.video) throw new Error('video is missing'); return scored(await score(a.video, { out: a.path, mood: a.mood, cuts: a.cuts, tune: a.tune, force: a.force, synth: a.synth })); }
+    if (name === 'tunesmith_score') { if (!a.video && !(a.seconds > 0)) throw new Error('give video, or seconds with cuts and an audio path'); if (root) for (const k of ['video', 'path', 'tune']) if (a[k] && !path.resolve(root, a[k]).startsWith(root + path.sep)) throw new Error(`${a[k]} is outside ${root}, where this server may work`); return scored(await score(a.video, { out: a.path, mood: a.mood, cuts: a.cuts, tune: a.tune, force: a.force, synth: a.synth, seconds: a.seconds })); }
     if (name === 'tunesmith_spec') return SPEC.split('\nCOMMANDS')[0] + SPEC.slice(SPEC.indexOf('\n\nCRAFT'));
     const isSfx = name === 'tunesmith_sfx', text = isSfx ? sfxText(a.name, ['pitch', 'len'].filter(k => a[k] !== undefined).map(k => `${k}=${a[k]}`)) : a.text;
     if (typeof text !== 'string') throw new Error('text is missing');
     if (a.path !== undefined && !a.path || isSfx && !a.path) throw new Error('path is missing. Give a file name such as song.wav');
-    await prepare(text); const out = render(text); if (a.path) await save(out, a.path);
-    const u = isSfx ? null : await playLink(text); return formatReport(out.report) + (a.path ? `\nwrote ${path.resolve(a.path)}` : '') + (u ? `\nlisten and edit: ${u}` : '');
+    const dest = guard(a.path, a.force); await prepare(text); const out = render(text); if (dest) await save(out, dest);
+    const u = isSfx ? null : await playLink(text); return formatReport(out.report) + (a.path ? `\nwrote ${dest}` : '') + (u ? `\nlisten and edit: ${u}` : '');
   };
+  const root = env('TUNESMITH_ROOT') ? path.resolve(env('TUNESMITH_ROOT')) : null, fsx = await import('node:fs');
+  const guard = (f, force) => { // files stay under TUNESMITH_ROOT when it is set, and nothing is replaced unless asked
+    if (typeof f !== 'string' || !f) return; if (/^[a-z][\w+.-]+:/i.test(f)) throw new Error('the output must be a file on this machine, not an address'); const full = path.resolve(root || '.', f);
+    if (root && full !== root && !full.startsWith(root + path.sep)) throw new Error(`${f} is outside ${root}, where this server may write`);
+    if (!force && fsx.existsSync(full)) throw new Error(`${f} already exists. Pass force: true to replace it`); return full; };
   const send = m => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n');
   for await (const line of createInterface({ input: process.stdin })) {
     let m; try { m = JSON.parse(line); } catch { if (line.trim()) send({ id: null, error: { code: -32700, message: 'not JSON' } }); continue; }
@@ -1006,10 +1038,11 @@ async function main(argv) {
   if (!args.length || ['spec', 'help', '--help', '-h'].includes(args[0])) return console.log(SPEC);
   if (args[0] === 'mcp') return mcp();
   if (args[0] === 'score') {
-    const mood = flag('--mood', true) || 'upbeat', cuts = flag('--cuts', true), tune = flag('--tune', true), force = !!flag('--force'), synth = !!flag('--synth'), odd = args.find(a => a.startsWith('--'));
-    if (odd) throw new Error(`unknown option ${odd}. Run "tunesmith spec"`); if (!args[1]) throw new Error('give a video: tunesmith score video.mp4');
-    const list = cuts ? cuts.split(',').map(Number) : null; if (list?.some(x => !Number.isFinite(x))) throw new Error('--cuts needs times in seconds, for example --cuts 4,8,14');
-    return console.log(scored(await score(args[1], { out: outF, mood, cuts: list, tune, force, synth })));
+    const mood = flag('--mood', true) || 'upbeat', fps = +(flag('--fps', true) || 0), secs = flag('--seconds', true), cuts = flag('--cuts', true), tune = flag('--tune', true), force = !!flag('--force'), synth = !!flag('--synth'), odd = args.find(a => a.startsWith('--'));
+    if (odd) throw new Error(`unknown option ${odd}. Run "tunesmith spec"`); if (!args[1] && !secs) throw new Error('give a video: tunesmith score video.mp4, or a length: tunesmith score --seconds 20 --cuts 4,8 -o music.wav');
+    const time = x => { const f = /^(\d+)f$/.exec(x); if (f && !fps) throw new Error('times in frames need --fps, for example --fps 30 --cuts 120f,240f'); return f ? f[1] / fps : Number(x.replace(/s$/, '')); };
+    const list = cuts ? cuts.split(',').map(time) : null; if (list?.some(x => !Number.isFinite(x))) throw new Error('--cuts needs times in seconds or frames, for example --cuts 4,8,14 or --fps 30 --cuts 120f,240f');
+    return console.log(scored(await score(args[1], { out: outF, mood, cuts: list, tune, force, synth, seconds: secs ? time(secs) : undefined })));
   }
   const bad = args.find(a => a.startsWith('--')); if (bad) throw new Error(`unknown option ${bad}. Run "tunesmith spec"`);
   let text;

@@ -18,6 +18,24 @@ It finds the cuts with ffmpeg, picks a tempo, starts the main part of the music 
 
 If the video already has sound, the music is mixed about 13 dB under it. An empty sound track counts as silent.
 
+## Before the video exists
+
+Tools such as Remotion and HyperFrames know their scene times before anything is rendered. Give them, and get the soundtrack alone:
+
+```
+tunesmith score --seconds 20 --cuts 4,8,14 --mood upbeat -o public/music.wav
+tunesmith score --fps 30 --seconds 600f --cuts 120f,240f,420f -o public/music.wav
+```
+
+Then play it in the composition. In Remotion:
+
+```
+import { Audio, staticFile } from 'remotion';
+export const Soundtrack = () => <Audio src={staticFile('music.wav')} />;
+```
+
+In HyperFrames: `<audio data-start="0" data-duration="20" src="music.wav"></audio>`. These two snippets follow each tool's documentation and were not run here.
+
 The rest of this page shows how to write a score by hand.
 
 ## 1. Write down the cuts

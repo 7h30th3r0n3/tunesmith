@@ -1,6 +1,6 @@
 # Research
 
-What makes rendered music sound programmed, and what tunesmith does about it. Each setting below comes from a published measurement or a documented practice. Where studies disagree, this page says so.
+What makes rendered music sound programmed, and what tunesmith does about it. Most settings below come from a published measurement or a documented practice, and each one names its source. A few are choices with no source: they are listed at the end. Where studies disagree, this page says so.
 
 ## What matters most
 
@@ -19,7 +19,7 @@ So tunesmith puts recorded instruments and moving loudness first, and keeps timi
 | A phrase starts softer and ends softer | 0.5 dB down at the start, 1 dB at the end | [Friberg 1995](https://www.speech.kth.se/qpsr/1995/1995_36_2-3_063-070.pdf) |
 | High notes are louder | 3 dB an octave | [Friberg 1991](https://www.continuum-hypothesis.com/music/Friberg-GenerativeRulesMusic-1991.pdf) |
 | Drum loudness repeats with the bar | a fixed accent pattern, little chance | [Räsänen et al. 2015](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0127902) |
-| A soft note plays a softly played recording | 2 to 4 layers per instrument | [Versilian Studios](https://versilian-studios.com/sampling-behind-the-scenes/) |
+| A soft note plays a softly played recording | 2 or 3 layers on most instruments, 5 on the drum kit. One only on flute, sax, plucked strings and double bass | [Versilian Studios](https://versilian-studios.com/sampling-behind-the-scenes/) |
 
 ## Timing
 
@@ -30,7 +30,7 @@ So tunesmith puts recorded instruments and moving loudness first, and keeps timi
 | `swing jazz` | 2.4 to 1 at 120 bpm, 2.0 at 200, 1.5 at 300 | [Friberg and Sundström](https://www.speech.kth.se/music/performance/Texts/ensemble_swing.htm), listener preference |
 | `swing shuffle` | 1.7 to 1 | [Haas 2007](https://mcg.uva.nl/mcg-2023/papers/Haas-MSc-Thesis(2007).pdf) measured 1.65 in funk |
 | `swing hiphop` | 1.2 to 1 on sixteenths | Frane 2017, median of 30 sampled breaks |
-| Notes that follow each other overlap | about 34 ms at five notes a second | [Bresin](https://www.speech.kth.se/publications/pdfs/bresin_r.pdf), measured on pianists |
+| Notes that follow each other overlap | about 17 ms at five notes a second, half of what was measured, on pianos, basses, leads and recorded instruments | [Bresin](https://www.speech.kth.se/publications/pdfs/bresin_r.pdf), measured on pianists |
 | A staccato note (`C5.`) | sounds for 40% of its length | [Bresin](https://www.speech.kth.se/publications/pdfs/bresin_r.pdf), measured on pianists |
 | `ritard` | tempo falls to 43% along a cube-root curve | [Friberg and Sundberg 1999](https://continuum-hypothesis.com/music/Does_music_performance_allude_to_locomotion_A_mode.pdf) |
 
@@ -41,7 +41,7 @@ Disputed: whether swing ratio falls in a straight line with tempo. [Honing and d
 | What | Value | Source |
 |---|---|---|
 | Distance between recorded notes | 3 semitones, so nothing moves more than about 2 | [Sound on Sound](https://www.soundonsound.com/techniques/lost-art-sampling-part-2) |
-| Never the same take twice running | 2 or more takes per drum and short note | [SFZ tutorial](https://sfzformat.com/tutorials/drum_basics) |
+| Never the same take twice running | 4 takes per hit on the drum kit, 2 on most other drums and short notes. The cymbal and the tambourine have one | [SFZ tutorial](https://sfzformat.com/tutorials/drum_basics) |
 | Loop points | found by correlation, so the wave and the vibrato line up | [The Art of Looping](https://www.muzines.co.uk/articles/the-art-of-looping/2228) |
 | Slow attacks start early | by the measured rise time, up to 90 ms | [Guettler and Askenfelt](https://knutsacoustics.com/files/acceptance-limits-jas002903.pdf) accept 50 to 90 ms on a violin |
 
@@ -50,8 +50,8 @@ Disputed: whether swing ratio falls in a straight line with tempo. [Honing and d
 | What | Value | Source |
 |---|---|---|
 | `space hall` | 2 seconds | [Beranek 2008](https://www.slideshare.net/slideshow/beranek-l-2008-concert-halls-acoustics/11095423): Vienna 2.0 s, Boston 1.9 s |
-| Reverb design | 8 delay lines of 70 to 190 ms through a matrix without zeros | [Jot and Chaigne 1991](https://freeverb3-vst.sourceforge.io/doc/10.1.1.48.8176.pdf) |
-| Input diffusers | 4.8, 3.6, 12.7 and 9.3 ms | [Dattorro 1997](https://ccrma.stanford.edu/~dattorro/EffectDesignPart1.pdf) |
+| Reverb design | 8 delay lines through a matrix without zeros: 70 to 160 ms each in the hall, shorter in smaller rooms | [Jot and Chaigne 1991](https://freeverb3-vst.sourceforge.io/doc/10.1.1.48.8176.pdf) |
+| Input diffusers | 4.8, 3.6, 12.7 and 9.3 ms, gains 0.75 and 0.625 | [Dattorro 1997](https://ccrma.stanford.edu/~dattorro/EffectDesignPart1.pdf) |
 | `glue` | 2 to 1, 30 ms attack, 2 to 4 dB | [Waves](https://www.waves.com/how-to-use-ssl-bus-compressor-classic-mix-glue) |
 | Loudness | -14 LUFS, true peaks under -1 dB, or -2 dB for louder masters | [Spotify](https://support.spotify.com/us/artists/article/loudness-normalization/) |
 
@@ -59,16 +59,26 @@ Disputed: whether swing ratio falls in a straight line with tempo. [Honing and d
 
 | What | Value | Source |
 |---|---|---|
-| `reese` | two saws 30 cents apart, low-pass near 650 Hz, over a mono sine | [Native Instruments](https://www.native-instruments.com/blogs/blog/reese-bass) |
-| The kick pushes other tracks down | about 12 dB under 200 Hz, 2 to 4 dB above | [gearnews](https://www.gearnews.com/sidechain-compression-in-techno-workshop/) |
+| `reese` | two saws, each 30 cents from the note, low-pass near 650 Hz, over a mono sine | [Native Instruments](https://www.native-instruments.com/blogs/blog/reese-bass) |
+| The kick pushes other tracks down | mostly under 200 Hz: 4 to 6 dB at the default settings, about 12 dB with `duck=.75`, and a third of that above 200 Hz. The source gives 6 to 12 dB for techno | [gearnews](https://www.gearnews.com/sidechain-compression-in-techno-workshop/) |
 | `punch` | drums compressed 10 to 1, 10 ms attack, 200 ms release, mixed under the dry drums | [MusicRadar](https://www.musicradar.com/how-to/parallel-compression) |
 | Bass stays in the middle | nothing on the sides under 100 Hz, 24 dB an octave | [iZotope](https://www.izotope.com/en/learn/mid-side-deep-dive.html) |
-| Distortion without harsh aliasing | the antiderivative method | [Vicanek](https://www.vicanek.de/articles/AADistortion.pdf) |
-| Soft clip before the limiter | the top 2 dB | [gearnews](https://www.gearnews.com/how-to-use-clipping-studio/) |
+| Distortion without harsh aliasing | the antiderivative method, on `drive` and on `reese`. The 808 and the mix bus still use a plain curve | [Vicanek](https://www.vicanek.de/articles/AADistortion.pdf) |
+| Soft clip before the limiter | the top 2.5 dB | [gearnews](https://www.gearnews.com/how-to-use-clipping-studio/) |
 | Reverb and echo returns | cut under 200 and 300 Hz | [Sound on Sound](https://www.soundonsound.com/techniques/how-optimise-your-reverb-treatments) |
 | `wobble=2` | a filter sweep on eighth notes | [Sound on Sound](https://www.soundonsound.com/techniques/dubstep-secrets) |
 
-Disputed: how far apart the two saws of a reese should be. Sources give 15, 30 and 55 cents. The default is 30, and `detune=` changes it.
+Disputed: how far the two saws of a reese should sit from the note. Sources give 15, 30 and 55 cents each way. The default is 30, and `detune=` changes it.
+
+## Choices with no source
+
+These were set by reasoning, not from a measurement. They are the first things to question.
+
+- How the timing drift is split: 4 ms shared by the whole band, 3 ms for each player.
+- How strong the drum accents are: off-beat sixteenths 22% softer.
+- How chords are rolled: 11 ms between notes on recorded instruments, 17 ms on guitar.
+- The level of each drum in the kit, matched to the synthesized drums by measurement, not by ear.
+- The five moods of `tunesmith score`: their chords, tunes and instruments.
 
 ## Not done yet
 

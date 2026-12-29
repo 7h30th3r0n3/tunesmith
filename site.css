@@ -45,5 +45,5 @@ button,select,.btn{border-color:#6b6980}
 .edit pre{background:var(--panel);overflow:hidden;color:var(--ink)}.board .edit textarea{height:100%;resize:none;overflow:auto;background:transparent;color:transparent;caret-color:var(--ink)}.edit textarea::selection{background:#599dff66;color:transparent}
 .ask{color:var(--dim);margin:12px 0 0}#play{min-width:136px}
 .moods{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
-@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr);gap:26px;padding-top:30px}.board>div:last-child{order:0}.edit{height:300px}.edit pre,.edit textarea{font-size:16px}.top nav{font-size:.95rem}}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr);gap:22px;padding-top:22px}.film{order:-1}.board>div:last-child{order:0}.edit{height:300px}.edit pre,.edit textarea{font-size:16px}.top nav{font-size:.95rem}}
 @media(prefers-reduced-motion:reduce){.lit i{transition:none}}

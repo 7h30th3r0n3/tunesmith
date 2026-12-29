@@ -21,6 +21,14 @@
 <p>It finds the cuts with ffmpeg, picks a tempo, starts the main part of the music on the main cut, and puts a sound on each of the others. You get <code>video-scored.mp4</code> and <code>video-scored.tune</code>. Your video file is not changed.</p>
 <table><thead><tr><th>Option</th><th></th></tr></thead><tbody><tr><td><code>--mood</code></td><td><code>upbeat</code>, <code>calm</code>, <code>dark</code>, <code>playful</code> or <code>epic</code></td></tr><tr><td><code>--cuts 4,8,14</code></td><td>your own times. Use it for soft fades, which are not detected</td></tr><tr><td><code>--tune my.tune</code></td><td>put this song under the video. Edit the one you got, then use it here</td></tr><tr><td><code>-o out.mp4</code></td><td>another name. <code>.mov</code> and <code>.mkv</code> work too</td></tr><tr><td><code>--force</code></td><td>replace files from an earlier run</td></tr></tbody></table>
 <p>If the video already has sound, the music is mixed about 13 dB under it. An empty sound track counts as silent.</p>
+<h2 id="before-the-video-exists">Before the video exists</h2>
+<p>Tools such as Remotion and HyperFrames know their scene times before anything is rendered. Give them, and get the soundtrack alone:</p>
+<div class="copy"><pre>tunesmith score --seconds 20 --cuts 4,8,14 --mood upbeat -o public/music.wav
+tunesmith score --fps 30 --seconds 600f --cuts 120f,240f,420f -o public/music.wav</pre><button>Copy</button></div>
+<p>Then play it in the composition. In Remotion:</p>
+<div class="copy"><pre>import { Audio, staticFile } from 'remotion';
+export const Soundtrack = () =&gt; &lt;Audio src={staticFile('music.wav')} /&gt;;</pre><button>Copy</button></div>
+<p>In HyperFrames: <code>&lt;audio data-start=&quot;0&quot; data-duration=&quot;20&quot; src=&quot;music.wav&quot;&gt;&lt;/audio&gt;</code>. These two snippets follow each tool's documentation and were not run here.</p>
 <p>The rest of this page shows how to write a score by hand.</p>
 <h2 id="1-write-down-the-cuts">1. Write down the cuts</h2>
 <p>Say the video lasts 15 seconds, the main cut is at 8 seconds and the logo lands at 14.</p>

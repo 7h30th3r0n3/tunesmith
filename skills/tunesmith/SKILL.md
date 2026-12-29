@@ -7,7 +7,7 @@ description: Compose real music and sound effects as short text files and render
 
 Run it with `npx -y github:7h30th3r0n3/tunesmith`, or `node tunesmith.mjs` if the file is nearby. Needs Node 20 or later, and Git for `npx`. MP3 and MP4 also need ffmpeg.
 
-For a silent video, start with `tunesmith score video.mp4 --mood upbeat` (or calm, dark, playful, epic). It finds the cuts, writes the music and saves `video-scored.mp4` with `video-scored.tune`. If you know the cut times, pass them: `--cuts 4,8,14`. Then make the `.tune` your own, and run `tunesmith score video.mp4 --tune video-scored.tune --force`. It needs ffmpeg.
+For a silent video, start with `tunesmith score video.mp4 --mood upbeat` (or calm, dark, playful, epic). It finds the cuts, writes the music and saves `video-scored.mp4` with `video-scored.tune`. If you know the cut times, pass them: `--cuts 4,8,14`. If the video is not rendered yet (Remotion, HyperFrames), score from the scene times alone: `tunesmith score --seconds 20 --cuts 4,8,14 -o music.wav`, or in frames with `--fps 30 --cuts 120f,240f`. Then make the `.tune` your own, and run `tunesmith score video.mp4 --tune video-scored.tune --force`. It needs ffmpeg.
 
 For anything else:
 

@@ -1,4 +1,4 @@
-tunesmith 0.5.1: write a text file, get finished audio.
+tunesmith 0.6.0: write a text file, get finished audio.
 
   title Night Drive
   bpm 96
@@ -30,7 +30,7 @@ NOTES   pp p mp mf f ff before a note set how hard the following notes are playe
         A4:1.5 = note:beats. -:1 rest. [A3 C4 E4]:2 together. A4! loud, A4? soft, A4. short (staccato). | checks the bar
         ~C2:1 slides in from the note before (bass808, bass, lead, recorded). In a drum line a digit
         is a roll: hat x.x.x3x6 plays 3 then 6 hits inside one step
-CHORDS  5 6 7 9 m m6 m7 maj7 m9 maj9 add9 madd9 sus2 sus4 7sus4 dim dim7 m7b5 aug m11, and slash chords such as C/E
+CHORDS  5 6 7 9 13 m m6 m7 maj7 m9 maj9 add9 madd9 sus2 sus4 7sus4 dim dim7 m7b5 aug 7#9 7b9 m11, and slash chords such as C/E
 VOICE   gain= dB, pan= -1..1, reverb= delay= duck= 0..1, cutoff= Hz, attack= release= seconds,
         drive= 0..1 grit, tune= semitones, wobble= filter sweeps per beat (.5 1 2 3 4) with depth= 0..1
 GLOBAL  beats 3 (waltz), loudness -14 (LUFS), length 15 (cut to seconds), seed 1
@@ -48,6 +48,8 @@ COMMANDS
   tunesmith song.tune --stems dir     one file per track
   tunesmith score video.mp4           music for a silent video, with sounds on its cuts. Needs ffmpeg
         --mood upbeat|calm|dark|playful|epic  --cuts 4,8,14  --tune edited.tune  -o out.mp4
+  tunesmith score --seconds 20 --cuts 4,8,14 -o music.wav   the soundtrack alone, before any video
+        is rendered. Frames work too: --fps 30 --seconds 600f --cuts 120f,240f
   tunesmith sfx whoosh -o whoosh.wav  one sound effect. pitch=3 len=2 also work
   tunesmith spec                      this page
   tunesmith mcp                       run as an MCP server
@@ -430,12 +432,12 @@ section a 4
 - Timing is kept tight on purpose. In listening tests, music played exactly on the grid was rated as high as the original performance, and exaggerated timing lower: [Senn et al. 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC5050221/). What listeners reward is loudness that moves, so melodies swell toward the middle of a phrase and drums follow a repeating accent pattern.
 - Loudness is set to -14 LUFS with peaks under -1 dB, the level [Spotify](https://support.spotify.com/us/artists/article/loudness-normalization/) plays at.
 - `glue` is a 2 to 1 compressor with a 30 ms attack that takes off 2 to 4 dB at most, a common mix bus setting.
-- Recorded notes are never moved more than about two semitones from where they were played. Beyond three they [start to sound thin or dull](https://www.soundonsound.com/sound-advice/q-how-can-get-my-multisampled-synths-sound-more-even).
+- Inside the range of the real instrument, recorded notes are moved at most about two semitones from where they were played. Outside it they are moved further, and the report says so. Beyond three they [start to sound thin or dull](https://www.soundonsound.com/sound-advice/q-how-can-get-my-multisampled-synths-sound-more-even).
 
 
 # Sounds
 
-Two families. 23 sounds are made by calculation and live inside the one file. 21 instruments and 22 drums are real recordings, fetched the first time a song uses them.
+Two families. 23 sounds are made by calculation and live inside the one file. 20 instruments and 22 drums are real recordings, fetched the first time a song uses them.
 
 ## Recorded instruments
 
@@ -454,7 +456,7 @@ These are real players, recorded by Versilian Studios and Karoryfer Samples and 
 
 The drum kit has up to five loudness layers and four takes of each hit, so `x`, `X` and `o` play different recordings and a fast hi-hat never repeats the same one. Close and overhead microphones are mixed in.
 
-Use them like any other sound. A soft note (`C4?`) plays a softly played recording, not a quieter loud one. Bowed and blown instruments play a short, separate recording for notes under a third of a second.
+Use them like any other sound. On most of them a soft note (`C4?`) plays a softly played recording, not a quieter loud one. Flute, sax, plucked strings and double bass have a single layer. String sections, horns, trumpet, trombone, flute, sax and the electric bass play a short, separate recording for notes under a third of a second.
 
 ```tune
 bpm 76
@@ -467,7 +469,7 @@ section a 4
   horns -:2 F#4:2 | G4:3 -:1 | -:2 A4:2 | E4:3 -:1
 ```
 
-Stay inside what the real instrument can play. The report tells you when a part goes more than three semitones outside the recorded range, because stretched recordings sound fake. What they do not have: slides between notes played by the musician, and more than two or three loudness levels.
+Stay inside what the real instrument can play. The report tells you when a part goes more than three semitones outside the recorded range, because stretched recordings sound fake. What they do not have: slides between notes played by the musician, and more than three loudness levels (five on the drum kit).
 
 ## Made by calculation
 
@@ -681,6 +683,24 @@ It finds the cuts with ffmpeg, picks a tempo, starts the main part of the music 
 | `--force` | replace files from an earlier run |
 
 If the video already has sound, the music is mixed about 13 dB under it. An empty sound track counts as silent.
+
+## Before the video exists
+
+Tools such as Remotion and HyperFrames know their scene times before anything is rendered. Give them, and get the soundtrack alone:
+
+```
+tunesmith score --seconds 20 --cuts 4,8,14 --mood upbeat -o public/music.wav
+tunesmith score --fps 30 --seconds 600f --cuts 120f,240f,420f -o public/music.wav
+```
+
+Then play it in the composition. In Remotion:
+
+```
+import { Audio, staticFile } from 'remotion';
+export const Soundtrack = () => <Audio src={staticFile('music.wav')} />;
+```
+
+In HyperFrames: `<audio data-start="0" data-duration="20" src="music.wav"></audio>`. These two snippets follow each tool's documentation and were not run here.
 
 The rest of this page shows how to write a score by hand.
 
@@ -995,7 +1015,7 @@ It speaks MCP over standard input and output, and it runs on your machine. It ne
 | Tool | Arguments | Returns |
 |---|---|---|
 | `tunesmith_spec` | none | the language on one page |
-| `tunesmith_score` | `video`, optional `path`, `mood`, `cuts`, `tune`, `force` | the cuts, the report and two new files. See [Music for a video](Music-for-video.md) |
+| `tunesmith_score` | `video`, or `seconds` for the soundtrack alone. Optional `path`, `mood`, `cuts`, `tune`, `force` | the cuts, the report and two new files. See [Music for a video](Music-for-video.md) |
 | `tunesmith_render` | `text`, and `path` to save a file | the [report](The-report.md) and a link that plays the song in a browser. The song is inside the link, nothing is uploaded |
 | `tunesmith_sfx` | `name`, `path`, optional `pitch` and `len` | the report |
 
@@ -1008,7 +1028,7 @@ line 7: "kik" is not a voice or a command
   fix: did you mean "kick"?
 ```
 
-The server writes files where the agent asks, with your permissions, and replaces a file that already exists. Most clients ask you before each call.
+The server writes files where the agent asks, with your permissions. It keeps an existing file unless the call says `force: true`. Set `TUNESMITH_ROOT` to a folder and it will refuse to write or read outside it. `TUNESMITH_OFFLINE=1` forbids fetching instruments, and `TUNESMITH_STORE` points to your own mirror of them. Most clients also ask you before each call.
 
 
 # JavaScript API
@@ -1065,7 +1085,7 @@ console.log(out.report.check);
 
 # Research
 
-What makes rendered music sound programmed, and what tunesmith does about it. Each setting below comes from a published measurement or a documented practice. Where studies disagree, this page says so.
+What makes rendered music sound programmed, and what tunesmith does about it. Most settings below come from a published measurement or a documented practice, and each one names its source. A few are choices with no source: they are listed at the end. Where studies disagree, this page says so.
 
 ## What matters most
 
@@ -1084,7 +1104,7 @@ So tunesmith puts recorded instruments and moving loudness first, and keeps timi
 | A phrase starts softer and ends softer | 0.5 dB down at the start, 1 dB at the end | [Friberg 1995](https://www.speech.kth.se/qpsr/1995/1995_36_2-3_063-070.pdf) |
 | High notes are louder | 3 dB an octave | [Friberg 1991](https://www.continuum-hypothesis.com/music/Friberg-GenerativeRulesMusic-1991.pdf) |
 | Drum loudness repeats with the bar | a fixed accent pattern, little chance | [Räsänen et al. 2015](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0127902) |
-| A soft note plays a softly played recording | 2 to 4 layers per instrument | [Versilian Studios](https://versilian-studios.com/sampling-behind-the-scenes/) |
+| A soft note plays a softly played recording | 2 or 3 layers on most instruments, 5 on the drum kit. One only on flute, sax, plucked strings and double bass | [Versilian Studios](https://versilian-studios.com/sampling-behind-the-scenes/) |
 
 ## Timing
 
@@ -1095,7 +1115,7 @@ So tunesmith puts recorded instruments and moving loudness first, and keeps timi
 | `swing jazz` | 2.4 to 1 at 120 bpm, 2.0 at 200, 1.5 at 300 | [Friberg and Sundström](https://www.speech.kth.se/music/performance/Texts/ensemble_swing.htm), listener preference |
 | `swing shuffle` | 1.7 to 1 | [Haas 2007](https://mcg.uva.nl/mcg-2023/papers/Haas-MSc-Thesis(2007).pdf) measured 1.65 in funk |
 | `swing hiphop` | 1.2 to 1 on sixteenths | Frane 2017, median of 30 sampled breaks |
-| Notes that follow each other overlap | about 34 ms at five notes a second | [Bresin](https://www.speech.kth.se/publications/pdfs/bresin_r.pdf), measured on pianists |
+| Notes that follow each other overlap | about 17 ms at five notes a second, half of what was measured, on pianos, basses, leads and recorded instruments | [Bresin](https://www.speech.kth.se/publications/pdfs/bresin_r.pdf), measured on pianists |
 | A staccato note (`C5.`) | sounds for 40% of its length | [Bresin](https://www.speech.kth.se/publications/pdfs/bresin_r.pdf), measured on pianists |
 | `ritard` | tempo falls to 43% along a cube-root curve | [Friberg and Sundberg 1999](https://continuum-hypothesis.com/music/Does_music_performance_allude_to_locomotion_A_mode.pdf) |
 
@@ -1106,7 +1126,7 @@ Disputed: whether swing ratio falls in a straight line with tempo. [Honing and d
 | What | Value | Source |
 |---|---|---|
 | Distance between recorded notes | 3 semitones, so nothing moves more than about 2 | [Sound on Sound](https://www.soundonsound.com/techniques/lost-art-sampling-part-2) |
-| Never the same take twice running | 2 or more takes per drum and short note | [SFZ tutorial](https://sfzformat.com/tutorials/drum_basics) |
+| Never the same take twice running | 4 takes per hit on the drum kit, 2 on most other drums and short notes. The cymbal and the tambourine have one | [SFZ tutorial](https://sfzformat.com/tutorials/drum_basics) |
 | Loop points | found by correlation, so the wave and the vibrato line up | [The Art of Looping](https://www.muzines.co.uk/articles/the-art-of-looping/2228) |
 | Slow attacks start early | by the measured rise time, up to 90 ms | [Guettler and Askenfelt](https://knutsacoustics.com/files/acceptance-limits-jas002903.pdf) accept 50 to 90 ms on a violin |
 
@@ -1115,8 +1135,8 @@ Disputed: whether swing ratio falls in a straight line with tempo. [Honing and d
 | What | Value | Source |
 |---|---|---|
 | `space hall` | 2 seconds | [Beranek 2008](https://www.slideshare.net/slideshow/beranek-l-2008-concert-halls-acoustics/11095423): Vienna 2.0 s, Boston 1.9 s |
-| Reverb design | 8 delay lines of 70 to 190 ms through a matrix without zeros | [Jot and Chaigne 1991](https://freeverb3-vst.sourceforge.io/doc/10.1.1.48.8176.pdf) |
-| Input diffusers | 4.8, 3.6, 12.7 and 9.3 ms | [Dattorro 1997](https://ccrma.stanford.edu/~dattorro/EffectDesignPart1.pdf) |
+| Reverb design | 8 delay lines through a matrix without zeros: 70 to 160 ms each in the hall, shorter in smaller rooms | [Jot and Chaigne 1991](https://freeverb3-vst.sourceforge.io/doc/10.1.1.48.8176.pdf) |
+| Input diffusers | 4.8, 3.6, 12.7 and 9.3 ms, gains 0.75 and 0.625 | [Dattorro 1997](https://ccrma.stanford.edu/~dattorro/EffectDesignPart1.pdf) |
 | `glue` | 2 to 1, 30 ms attack, 2 to 4 dB | [Waves](https://www.waves.com/how-to-use-ssl-bus-compressor-classic-mix-glue) |
 | Loudness | -14 LUFS, true peaks under -1 dB, or -2 dB for louder masters | [Spotify](https://support.spotify.com/us/artists/article/loudness-normalization/) |
 
@@ -1124,16 +1144,26 @@ Disputed: whether swing ratio falls in a straight line with tempo. [Honing and d
 
 | What | Value | Source |
 |---|---|---|
-| `reese` | two saws 30 cents apart, low-pass near 650 Hz, over a mono sine | [Native Instruments](https://www.native-instruments.com/blogs/blog/reese-bass) |
-| The kick pushes other tracks down | about 12 dB under 200 Hz, 2 to 4 dB above | [gearnews](https://www.gearnews.com/sidechain-compression-in-techno-workshop/) |
+| `reese` | two saws, each 30 cents from the note, low-pass near 650 Hz, over a mono sine | [Native Instruments](https://www.native-instruments.com/blogs/blog/reese-bass) |
+| The kick pushes other tracks down | mostly under 200 Hz: 4 to 6 dB at the default settings, about 12 dB with `duck=.75`, and a third of that above 200 Hz. The source gives 6 to 12 dB for techno | [gearnews](https://www.gearnews.com/sidechain-compression-in-techno-workshop/) |
 | `punch` | drums compressed 10 to 1, 10 ms attack, 200 ms release, mixed under the dry drums | [MusicRadar](https://www.musicradar.com/how-to/parallel-compression) |
 | Bass stays in the middle | nothing on the sides under 100 Hz, 24 dB an octave | [iZotope](https://www.izotope.com/en/learn/mid-side-deep-dive.html) |
-| Distortion without harsh aliasing | the antiderivative method | [Vicanek](https://www.vicanek.de/articles/AADistortion.pdf) |
-| Soft clip before the limiter | the top 2 dB | [gearnews](https://www.gearnews.com/how-to-use-clipping-studio/) |
+| Distortion without harsh aliasing | the antiderivative method, on `drive` and on `reese`. The 808 and the mix bus still use a plain curve | [Vicanek](https://www.vicanek.de/articles/AADistortion.pdf) |
+| Soft clip before the limiter | the top 2.5 dB | [gearnews](https://www.gearnews.com/how-to-use-clipping-studio/) |
 | Reverb and echo returns | cut under 200 and 300 Hz | [Sound on Sound](https://www.soundonsound.com/techniques/how-optimise-your-reverb-treatments) |
 | `wobble=2` | a filter sweep on eighth notes | [Sound on Sound](https://www.soundonsound.com/techniques/dubstep-secrets) |
 
-Disputed: how far apart the two saws of a reese should be. Sources give 15, 30 and 55 cents. The default is 30, and `detune=` changes it.
+Disputed: how far the two saws of a reese should sit from the note. Sources give 15, 30 and 55 cents each way. The default is 30, and `detune=` changes it.
+
+## Choices with no source
+
+These were set by reasoning, not from a measurement. They are the first things to question.
+
+- How the timing drift is split: 4 ms shared by the whole band, 3 ms for each player.
+- How strong the drum accents are: off-beat sixteenths 22% softer.
+- How chords are rolled: 11 ms between notes on recorded instruments, 17 ms on guitar.
+- The level of each drum in the kit, matched to the synthesized drums by measurement, not by ear.
+- The five moods of `tunesmith score`: their chords, tunes and instruments.
 
 ## Not done yet
 

@@ -1,5 +1,6 @@
 title Warehouse
 bpm 132
+voice bell gain=-7
 key F minor
 voice acid = bass cutoff=2600 center=48 gain=-13 delay=.15
 voice chord = strings attack=.005 release=.15 delay=.35 gain=-15

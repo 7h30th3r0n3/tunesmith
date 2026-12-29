@@ -46,11 +46,12 @@ D = { # drums: one file holds them all, with 2 or more takes per loudness
 }
 PC = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
 def midi_of(n): return PC[n[0].upper()] + ('#' in n) - (n[1:2] == 'b') + 12 * (int(n[-1]) + 1) # A#1, eb2
-# the drum kit: every hit is the close microphones and the overheads recorded together, mixed here. name: (seconds, folder, [(mic, level)], pattern, layers)
+# the drum kit: every hit is the close microphones and the overheads recorded together, mixed here. The microphone under the snare
+# points the other way, so it is flipped (a negative level) to add up with the one above. name: (seconds, folder, [(mic, level)], pattern, layers)
 K = {
- 'kitkick': (.7, 'Samples/kick_24/kick', [('kick', 1), ('oh', .45)], r'^k_vl(2|5|8|11|14)_rr[1-4]$', ('2', '5', '8', '11', '14')),
- 'kitsnare': (.9, 'Samples/snare_14/center', [('top', 1), ('btm', .5), ('oh', .6)], r'^sn_center_vl(1|3|5|7|10)_rr[1-4]$', ('1', '3', '5', '7', '10')),
- 'kitrimshot': (.9, 'Samples/snare_14/rimshot', [('top', 1), ('btm', .5), ('oh', .6)], r'^sn_rims_vl(3|6)_rr[1-4]$', ('3', '6')),
+ 'kitkick': (.7, 'Samples/kick_24/kick', [('kick', 1), ('oh', .8)], r'^k_vl(2|5|8|11|14)_rr[1-4]$', ('2', '5', '8', '11', '14')),
+ 'kitsnare': (.9, 'Samples/snare_14/center', [('top', 1), ('btm', -.5), ('oh', .6)], r'^sn_center_vl(1|3|5|7|10)_rr[1-4]$', ('1', '3', '5', '7', '10')),
+ 'kitrimshot': (.9, 'Samples/snare_14/rimshot', [('top', 1), ('btm', -.5), ('oh', .6)], r'^sn_rims_vl(3|6)_rr[1-4]$', ('3', '6')),
  'kitstick': (.4, 'Samples/snare_14/sidestick', [('top', 1), ('oh', .6)], r'^sn_ss_vl(2|4)_rr[1-4]$', ('2', '4')),
  'kithat': (.3, 'Samples/hihat_14/tc', [('cl', 1), ('oh', .6)], r'^ht_tc_vl(2|4|6|8)_rr[1-4]$', ('2', '4', '6', '8')),
  'kitopen': (1.6, 'Samples/hihat_14/open', [('cl', 1), ('oh', .6)], r'^ht_open_vl(2|4|6)_rr[1-4]$', ('2', '4', '6')),
@@ -149,18 +150,18 @@ def kit():
         for base, layer in takes:
             parts = [load(fetch(B, f'{folder}/{mic}/{base}', secs), 44100) * w for mic, w in mics if f'{folder}/{mic}/{base}' in tree[B]]; n = max(len(x) for x in parts); x = sum(np.pad(q, ((0, n - len(q)), (0, 0))) for q in parts)
             zones.append({'d': name, 'm': 60, 'l': list(layers).index(layer) / len(layers), 'a': 0, 'x': trim(x, 44100, secs)})
-    return f'drumkit {len(zones)} takes  {pack("drumkit", 44100, zones) / 1e6:.1f} MB'
+    return f'drumkit2 {len(zones)} takes  {pack("drumkit2", 44100, zones) / 1e6:.1f} MB'
 def drums():
     zones = []
     for name, (secs, lib, folder, pat, layers) in D.items():
         got = find(lib, folder, pat); assert got, name
         for p, layer in got: zones.append({'d': name, 'm': 60, 'l': list(layers).index(layer) / len(layers), 'a': 0, 'x': trim(load(fetch(lib, p, secs), 44100), 44100, secs)})
     return f'livedrums {len(zones)} takes  {pack("livedrums", 44100, zones) / 1e6:.1f} MB'
-def job(n): return drums() if n == 'livedrums' else kit() if n == 'drumkit' else build(n)
+def job(n): return drums() if n == 'livedrums' else kit() if n == 'drumkit2' else build(n)
 if __name__ == '__main__':
-    os.makedirs(OUT, exist_ok=True); names = ONLY or [*P, 'livedrums', 'drumkit']; jobs = []
+    os.makedirs(OUT, exist_ok=True); names = ONLY or [*P, 'livedrums', 'drumkit2']; jobs = []
     for n in names:
-        if n == 'drumkit': jobs += [(B, f'{folder}/{mic}/{os.path.basename(p)}', secs) for secs, folder, mics, pat, _ in K.values() for p, _ in find(B, f'{folder}/{mics[0][0]}', pat) for mic, _ in mics if f'{folder}/{mic}/{os.path.basename(p)}' in tree[B]]
+        if n == 'drumkit2': jobs += [(B, f'{folder}/{mic}/{os.path.basename(p)}', secs) for secs, folder, mics, pat, _ in K.values() for p, _ in find(B, f'{folder}/{mics[0][0]}', pat) for mic, _ in mics if f'{folder}/{mic}/{os.path.basename(p)}' in tree[B]]
         elif n == 'livedrums': jobs += [(lib, p[0], s) for s, lib, folder, pat, _ in D.values() for p in find(lib, folder, pat)]
         else: jobs += [(lib, p[0], .8 if a else P[n][1]) for a, lib, folder, pat, _ in P[n][3] for p in find(lib, folder, pat)]
     with ThreadPoolExecutor(32) as t: list(t.map(lambda j: fetch(*j), jobs))

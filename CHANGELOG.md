@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0, 29 December 2026
+After a review by twelve readers with different jobs. Thirteen claims in the documentation were wrong or too strong, and are corrected.
+- `tunesmith score --seconds 20 --cuts 4,8,14 -o music.wav`: the soundtrack alone, from scene times, before any video is rendered. Times can be frames (`--fps 30 --cuts 120f`)
+- Sound: recorded notes use a better interpolation (fewer false tones in the highs), a note on the very first beat keeps its attack, kicks have an audible click, hats and cymbals are no longer dead centre, the snare's lower microphone is in phase, the reverb uses Dattorro's diffuser lengths
+- `score`: checks the encoded file and lowers it if AAC pushed peaks over the limit, no longer treats room noise as a voice, opens long intros with a build, ends sections on a drum fill. `epic` plays in the horn's real range
+- The report says when a written melody is buried, and that levels are relative. Chords `13`, `7#9`, `7b9`, `m11`
+- For companies: `TUNESMITH_ROOT` keeps the MCP server inside one folder, existing files are kept unless `force` is given, `TUNESMITH_STORE` points to your own mirror of the instruments, `TUNESMITH_OFFLINE=1` forbids fetching. `SECURITY.md`, `CREDITS.md`, GitHub actions pinned by commit
+- About 15% faster
+
 ## 0.5.1, 29 December 2026
 - Peaks are now measured and limited as true peaks, between samples too: -1 dB, or -2 dB for masters louder than -14 LUFS, as streaming services ask
 
@@ -11,7 +20,7 @@
 - `tunesmith score` uses the recorded kit and electric bass
 
 ## 0.4.0, 29 December 2026
-- 19 recorded instruments and 11 recorded drums from public domain libraries, fetched on first use
+- 18 recorded instruments and 11 recorded drums from public domain libraries, fetched on first use
 - Playing rules from published research: phrase swells, accents, legato, measured swing, `ritard`. See [Research](wiki/Research.md)
 - `bass808` with slides, hat rolls, `drive`, `tune`, section filter sweeps, `space`, `glue`, `vinyl`, dynamics marks
 - The report flags parts outside the range of the real instrument and muddy intervals in the bass

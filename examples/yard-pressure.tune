@@ -14,7 +14,7 @@ voice kk = kitkick tune=2 gain=-7
 voice ride = kithat
 voice chop = eguitar gain=-14 delay=.2 reverb=.2
 voice skank = organ gain=-11 delay=.3 reverb=.25
-voice siren = lead cutoff=7000 attack=.02 release=.2 delay=.5 reverb=.35 gain=-9
+voice siren = lead cutoff=7000 attack=.02 release=.2 delay=.5 reverb=.35 gain=-4
 voice trumpet gain=-9
 voice trombone gain=-9
 

@@ -44,8 +44,9 @@ const need = async () => made?.src === text.value || await build();
 $('wav').onclick = async () => { if (await need()) { save(made.url, '.wav'); ask(); } };
 $('mid').onclick = async () => { if (await need()) { const u = URL.createObjectURL(new Blob([made.mid], { type: 'audio/midi' })); save(u, '.mid'); setTimeout(() => URL.revokeObjectURL(u), 5000); ask(); } };
 const film = $('film');
-$('hear').onclick = () => { if (film.muted) { audio.pause(); film.currentTime = 0; film.muted = false; film.play().catch(() => {}); } else film.muted = true; $('hear').textContent = film.muted ? 'Turn the sound on' : 'Mute'; };
-audio.addEventListener('play', () => { film.muted = true; $('hear').textContent = 'Turn the sound on'; });
+const HEAR = '\u25b6 Hear it (20 s)';
+$('hear').onclick = async () => { if (film.muted) { audio.pause(); film.currentTime = 0; film.muted = false; try { await film.play(); } catch { film.muted = true; $('hear').textContent = 'Tap again to hear it'; return; } } else film.muted = true; $('hear').textContent = film.muted ? HEAR : 'Mute'; };
+audio.addEventListener('play', () => { film.muted = true; $('hear').textContent = HEAR; });
 if (matchMedia('(prefers-reduced-motion:reduce)').matches) { film.autoplay = false; film.pause(); film.controls = true; $('hear').hidden = true; }
 
 /* sharing */

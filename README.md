@@ -4,15 +4,17 @@
 
 **Soundtracks for videos made by AI agents.** It finds the cuts, writes music that opens up on the main one, and puts a sound on each of the others.
 
+**[▶ Hear this video, sound on](https://7h30th3r0n3.github.io/tunesmith/)**: 20 seconds, in your browser.
+
 [![A silent video gets a soundtrack while the lines of the song light up](docs/demo.gif)](https://7h30th3r0n3.github.io/tunesmith/)
 
-**[▶ Hear this video](https://7h30th3r0n3.github.io/tunesmith/)** in your browser. The soundtrack came from this one command:
+The soundtrack came from this one command:
 
 ```
 npx -y github:7h30th3r0n3/tunesmith score coffee.mp4
 ```
 
-You get `coffee-scored.mp4`, and the music as text, so you or your agent can change any note:
+You get `coffee-scored.mp4`, and the music as text, so you or your agent can change any note. A few lines of it:
 
 ```
 section part1 5 gain=1
@@ -25,9 +27,15 @@ cue 8 riser len=1
 cue 8 impact
 ```
 
-No audio model, no API key. One 108 KB JavaScript file with no dependencies. The piano, strings, brass and drums are real recordings from the public domain, fetched the first time you use them. `score` needs ffmpeg.
+No audio model, no API key. One 115 KB JavaScript file with no dependencies. The piano, strings, brass and drums are real recordings from the public domain, fetched the first time you use them. `score` needs ffmpeg.
 
 Five moods to start from: `--mood upbeat`, `calm`, `dark`, `playful` or `epic`. If your cuts are soft fades, give the times yourself: `--cuts 4,8,14`. A video that already has a voice keeps it, with the music underneath.
+
+## Why this one
+
+Nothing to install. One JavaScript file runs with `npx`, and the same file runs in a browser tab, so a song is also a link anyone can play. No Python, no gigabytes of sound banks, no server.
+
+No video yet? Give the scene times: `tunesmith score --seconds 20 --cuts 4,8,14 -o music.wav`. Frames work too, for Remotion: `--fps 30 --cuts 120f,240f`.
 
 ## Install
 
@@ -91,9 +99,9 @@ line 7: "kik" is not a voice or a command
 
 ## What is inside
 
-- 21 recorded instruments and 22 recorded drums, public domain: a full drum kit, electric bass and guitar, grand and upright piano, string sections, solo violin, double bass, harp, horns, trumpet, trombone, flute, clarinet, oboe, tenor sax, vibraphone, marimba
+- 20 recorded instruments and 22 recorded drums, public domain: a full drum kit, electric bass and guitar, grand and upright piano, string sections, solo violin, double bass, harp, horns, trumpet, trombone, flute, clarinet, oboe, tenor sax, vibraphone, marimba
 - 23 synthesized sounds that need nothing fetched: drums, an 808 that slides, a reese bass, pads, leads, plucks, bells, organ
-- It plays like people do, with settings taken from published measurements: phrases that swell, accents, measured swing, a final ritard. [The sources](https://7h30th3r0n3.github.io/tunesmith/wiki/Research.html)
+- It plays like people do, with most settings taken from published measurements: phrases that swell, accents, measured swing, a final ritard. [The sources](https://7h30th3r0n3.github.io/tunesmith/wiki/Research.html)
 - 16 sound effects for video, apps and games. A riser ends on its cue, a whoosh peaks on it
 - Chords voiced for you, with small moves from one to the next. Arpeggios, walking bass, swing
 - `loop on` for game music that repeats without a gap
@@ -140,9 +148,9 @@ All of it is also [on the site](https://7h30th3r0n3.github.io/tunesmith/wiki/), 
 
 ## What it is not
 
-It does not sing. The recorded instruments have two to four loudness levels each, so an exposed solo violin will not fool a violinist. If you want a finished pop song with vocals, use an audio model. Use this when you want music you can edit, a clean license, exact timing, or a sound in two seconds.
+It does not sing. The recorded instruments have one to three loudness levels each, five on the drum kit, so an exposed solo violin will not fool a violinist. If you want a finished pop song with vocals, use an audio model. Use this when you want music you can edit, a clean license, exact timing, or a sound in two seconds.
 
-The music you make with it is yours. The code is MIT.
+The music you write with it is yours. The code is MIT, and the recorded instruments are public domain: see [Credits](CREDITS.md).
 
 ## Contributing
 

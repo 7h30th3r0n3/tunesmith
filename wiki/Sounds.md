@@ -1,6 +1,6 @@
 # Sounds
 
-Two families. 23 sounds are made by calculation and live inside the one file. 21 instruments and 22 drums are real recordings, fetched the first time a song uses them.
+Two families. 23 sounds are made by calculation and live inside the one file. 20 instruments and 22 drums are real recordings, fetched the first time a song uses them.
 
 ## Recorded instruments
 
@@ -19,7 +19,7 @@ These are real players, recorded by Versilian Studios and Karoryfer Samples and 
 
 The drum kit has up to five loudness layers and four takes of each hit, so `x`, `X` and `o` play different recordings and a fast hi-hat never repeats the same one. Close and overhead microphones are mixed in.
 
-Use them like any other sound. A soft note (`C4?`) plays a softly played recording, not a quieter loud one. Bowed and blown instruments play a short, separate recording for notes under a third of a second.
+Use them like any other sound. On most of them a soft note (`C4?`) plays a softly played recording, not a quieter loud one. Flute, sax, plucked strings and double bass have a single layer. String sections, horns, trumpet, trombone, flute, sax and the electric bass play a short, separate recording for notes under a third of a second.
 
 ```tune
 bpm 76
@@ -32,7 +32,7 @@ section a 4
   horns -:2 F#4:2 | G4:3 -:1 | -:2 A4:2 | E4:3 -:1
 ```
 
-Stay inside what the real instrument can play. The report tells you when a part goes more than three semitones outside the recorded range, because stretched recordings sound fake. What they do not have: slides between notes played by the musician, and more than two or three loudness levels.
+Stay inside what the real instrument can play. The report tells you when a part goes more than three semitones outside the recorded range, because stretched recordings sound fake. What they do not have: slides between notes played by the musician, and more than three loudness levels (five on the drum kit).
 
 ## Made by calculation
 

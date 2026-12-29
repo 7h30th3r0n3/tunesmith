@@ -91,7 +91,7 @@ test('MCP server answers, renders and reports errors', () => {
   try {
     const input = [q(1, 'initialize', { protocolVersion: '2025-06-18' }), JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }), q(2, 'tools/list'),
       q(3, 'tools/call', { name: 'tunesmith_render', arguments: { text: 'section a 1\nkick x...', path: f } }), q(4, 'tools/call', { name: 'tunesmith_render', arguments: { text: 'section a 1\nkik x...' } }),
-      q(5, 'tools/call', { name: 'tunesmith_sfx', arguments: { name: 'pop', path: f, pitch: 3 } }), q(6, 'nope'), 'junk'].join('\n');
+      q(5, 'tools/call', { name: 'tunesmith_sfx', arguments: { name: 'pop', path: f, pitch: 3, force: true } }), q(6, 'nope'), 'junk'].join('\n');
     const r = spawnSync('node', [join(root, 'tunesmith.mjs'), 'mcp'], { input, encoding: 'utf8' }), m = r.stdout.trim().split('\n').map(JSON.parse);
     assert.deepEqual(m.map(x => x.id), [1, 2, 3, 4, 5, 6, null]); assert.equal(m[1].result.tools.length, 4); assert.match(m[2].result.content[0].text, /wrote/); assert.ok(existsSync(f));
     assert.equal(m[3].result.isError, true); assert.match(m[3].result.content[0].text, /did you mean "kick"/); assert.equal(m[4].result.isError, false); assert.equal(m[5].error.code, -32601);
@@ -176,6 +176,28 @@ test('rolls, slides, drive, filters, rooms and feel', () => {
   const t = h => schedule(parse(`human ${h}\nsection a 1\nkick x...`)).tracks.kick[0].t; assert.equal(t(0), t(1)); // the score itself never moves, only the playing
   const on = h => { const [L] = render(`human ${h}\nbpm 120\nsection a 4\nrim x...`, { stems: true }).stems.rim, at = []; for (let k = 0; k < 16; k++) { const a = Math.round(k * .5 * SR); let i = Math.max(0, a - 2400); while (Math.abs(L[i]) < .02) i++; at.push((i - a) / SR * 1000); } const m = at.reduce((x, y) => x + y) / 16; return Math.sqrt(at.reduce((x, y) => x + (y - m) ** 2, 0) / 16); };
   assert.ok(on(0) < .3, `no drift at human 0: ${on(0)}`); const sd = on(.5); assert.ok(sd > 2 && sd < 9, `drift near 5 ms at the default: ${sd}`);
+});
+test('the MCP server stays in its folder and keeps existing files', () => {
+  const d = mkdtempSync(join(tmpdir(), 'tune-')), q = (id, a) => JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'tunesmith_sfx', arguments: { name: 'pop', ...a } } });
+  try {
+    const r = spawnSync('node', [join(root, 'tunesmith.mjs'), 'mcp'], { input: [q(1, { path: '../out.wav' }), q(2, { path: 'in.wav' }), q(3, { path: 'in.wav' }), q(4, { path: 'in.wav', force: true })].join('\n'), encoding: 'utf8', env: { ...process.env, TUNESMITH_ROOT: d } }), m = r.stdout.trim().split('\n').map(x => JSON.parse(x).result);
+    assert.match(m[0].content[0].text, /outside/); assert.equal(m[1].isError, false); assert.match(m[2].content[0].text, /already exists/); assert.equal(m[3].isError, false); assert.ok(existsSync(join(d, 'in.wav')) && !existsSync(join(d, '..', 'out.wav')));
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+test('a soundtrack from scene times alone, in seconds or frames', async () => {
+  const d = mkdtempSync(join(tmpdir(), 'tune-')), cli = join(root, 'tunesmith.mjs');
+  try {
+    const r = await score(null, { seconds: 12, cuts: [4, 8], out: join(d, 'm.wav'), synth: true }); assert.ok(existsSync(join(d, 'm.wav')) && existsSync(join(d, 'm.tune'))); assert.ok(Math.abs(r.report.seconds - 12) < .01);
+    const main = schedule(parse(r.text)).marks.find(m => m.name === 'part1'); assert.ok([4, 8].some(c => Math.abs(c - main.t) < .02), String(main.t));
+    await assert.rejects(score(null, { seconds: 12, cuts: [40], out: join(d, 'x.wav'), synth: true }), /outside the video/); await assert.rejects(score(null, { seconds: 12, out: join(d, 'x.mp4') }), /audio file/);
+    const out = execFileSync('node', [cli, 'score', '--fps', '30', '--seconds', '360f', '--cuts', '120f,240f', '--synth', '-o', join(d, 'f.wav')], { encoding: 'utf8' }); assert.match(out, /cuts at 4s 8s/);
+    const bad = spawnSync('node', [cli, 'score', '--seconds', '10', '--cuts', '120f', '-o', join(d, 'g.wav')], { encoding: 'utf8' }); assert.match(bad.stderr, /need --fps/);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+test('the report names a buried melody, and settings that do nothing are refused', () => {
+  assert.ok(render('section a 2\nchords C Am\nkeys hold\nvoice q = lead gain=-34\nq C5:1 D5:1 E5:1 G5:1 A5:4').report.check.some(c => /written melody.*under/.test(c)));
+  fails('voice w = piano wobble=2', /wobble does nothing/); assert.doesNotThrow(() => parse('section a 1\nchords A13 E7#9 D7b9 Am11\nkeys hold'));
+  fails('section a 1\nfill on', /use one of/);
 });
 test('all version numbers agree', () => {
   for (const f of ['package.json', 'manifest.json', '.claude-plugin/plugin.json', 'server.json']) assert.equal(JSON.parse(readFileSync(join(root, f), 'utf8')).version, VERSION, f);
