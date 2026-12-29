@@ -5,7 +5,7 @@ description: Compose real music and sound effects as short text files and render
 
 # tunesmith
 
-Run it with `npx -y github:7h30th3r0n3/tunesmith`, or `node tunesmith.mjs` if the file is nearby. Needs Node 20 or later. MP3 and MP4 also need ffmpeg.
+Run it with `npx -y github:7h30th3r0n3/tunesmith`, or `node tunesmith.mjs` if the file is nearby. Needs Node 20 or later, and Git for `npx`. MP3 and MP4 also need ffmpeg.
 
 1. Run `tunesmith spec` once. It is the whole language on one page.
 2. Write a `.tune` file. Start with chords, bass and drums, then one melody.

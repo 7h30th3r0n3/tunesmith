@@ -1,6 +1,6 @@
 # Install
 
-You need Node 20 or later. MP3, M4A, OGG, FLAC and MP4 also need ffmpeg. WAV and MIDI need nothing else.
+You need Node 20 or later, and Git, because `npx` fetches the package from GitHub. MP3, M4A, OGG, FLAC and MP4 also need ffmpeg. WAV and MIDI need nothing else.
 
 ## Any agent that runs commands
 
@@ -38,6 +38,10 @@ claude mcp add tunesmith -- npx -y github:7h30th3r0n3/tunesmith mcp
 ```
 codex mcp add tunesmith -- npx -y github:7h30th3r0n3/tunesmith mcp
 ```
+
+## Claude Desktop, in one click
+
+Download [tunesmith.mcpb](https://github.com/7h30th3r0n3/tunesmith/releases/latest/download/tunesmith.mcpb) and open it with Claude Desktop.
 
 ## Cursor, Claude Desktop and other MCP clients
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // tunesmith: a music and sound engine for AI agents. One file, no dependencies.
 // Text in, finished audio out, plus a report on what an agent cannot hear.
-export const VERSION = '0.2.0';
+export const VERSION = '0.2.1';
 export const SR = 48000;
 const TAU = Math.PI * 2;
 const db = d => 10 ** (d / 20);

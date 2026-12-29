@@ -5,7 +5,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { render, parse, schedule, midi, wav, lufs, noteToMidi, parseChord, VOICES, SFX, SR, SPEC, TuneError } from '../tunesmith.mjs';
+import { render, parse, schedule, midi, wav, lufs, noteToMidi, parseChord, VOICES, SFX, SR, SPEC, VERSION, TuneError } from '../tunesmith.mjs';
+import { reply } from '../tools/song-bot.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const one = body => `bpm 120\nkey C major\nsection a 2\n${body}\nplay a`;
@@ -105,4 +106,12 @@ test('every song in the wiki renders, and every link leads somewhere', () => {
 });
 test('the generated site is up to date', () => {
   const r = spawnSync('node', [join(root, 'tools/build-site.mjs'), '--check'], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr);
+});
+test('the song bot answers good, broken, missing and very long songs', () => {
+  const box = t => `### The .tune text\n\n\`\`\`text\n${t}\n\`\`\`\n`;
+  assert.match(reply(box('section a 1\nkick x...')), /It renders.*#s=[\w-]+\)/); assert.match(reply(box('section a 1\nkik x...')), /did you mean "kick"/);
+  assert.match(reply('hello'), /could not find/); assert.match(reply(box('bpm 30\nsection a 128\nkick x...')), /stops at 300/); assert.match(reply(box('cue 0 pop\nlength 900')), /stops at 300/);
+});
+test('all version numbers agree', () => {
+  for (const f of ['package.json', 'manifest.json', '.claude-plugin/plugin.json', 'server.json']) assert.equal(JSON.parse(readFileSync(join(root, f), 'utf8')).version, VERSION, f);
 });

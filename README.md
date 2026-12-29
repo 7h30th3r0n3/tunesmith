@@ -25,7 +25,7 @@ Or install it, so your agent knows when to use it:
 | Codex | `codex mcp add tunesmith -- npx -y github:7h30th3r0n3/tunesmith mcp` |
 | Cursor and other MCP clients | command `npx`, arguments `-y github:7h30th3r0n3/tunesmith mcp` |
 
-You need Node 20 or later. MP3 and MP4 output also need ffmpeg.
+You need Node 20 or later, and Git. MP3 and MP4 output also need ffmpeg.
 
 ## What it writes
 

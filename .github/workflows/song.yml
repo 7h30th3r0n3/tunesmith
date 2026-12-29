@@ -1,0 +1,28 @@
+name: song
+on:
+  issues:
+    types: [opened, edited]
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: song-${{ github.event.issue.number }}
+  cancel-in-progress: true
+jobs:
+  reply:
+    if: startsWith(github.event.issue.title, 'Song:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node tools/song-bot.mjs
+      - run: gh issue comment "$NUMBER" --body-file reply.md --edit-last --create-if-none
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
