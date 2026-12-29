@@ -1,5 +1,7 @@
 # tunesmith
 
+[![tests](https://github.com/7h30th3r0n3/tunesmith/actions/workflows/test.yml/badge.svg)](https://github.com/7h30th3r0n3/tunesmith/actions/workflows/test.yml) [![release](https://img.shields.io/github/v/release/7h30th3r0n3/tunesmith)](https://github.com/7h30th3r0n3/tunesmith/releases) [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Soundtracks for videos made by AI agents.** It finds the cuts, writes music that opens up on the main one, and puts a sound on each of the others.
 
 [![A silent video gets a soundtrack while the lines of the song light up](docs/demo.gif)](https://7h30th3r0n3.github.io/tunesmith/)
@@ -143,4 +145,4 @@ The music you make with it is yours. The code is MIT.
 
 If tunesmith gave your video a soundtrack, a star helps other people find it.
 
-Songs are the best contribution. [Paste yours here](https://github.com/7h30th3r0n3/tunesmith/issues/new?template=song.yml), or open a pull request that adds a `.tune` file to `examples/`. The tests check that it renders cleanly. New sounds are welcome too: each one is a few lines in `synthNote` or `SFX`.
+Songs are the best contribution, and so are ears: most of this code was written by an AI assistant that cannot hear. [How to contribute](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
