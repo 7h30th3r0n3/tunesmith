@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sound effects - tunesmith wiki</title>
+<meta name="description" content="16 effects for video, games and apps. Use them in a song with cue, or save one to a file.">
+<meta property="og:title" content="Sound effects - tunesmith wiki">
+<meta property="og:image" content="https://7h30th3r0n3.github.io/tunesmith/docs/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://7h30th3r0n3.github.io/tunesmith/wiki/Sound-effects.html">
+<link rel="alternate" type="text/markdown" href="Sound-effects.md">
+<link rel="icon" href="../docs/icon.svg">
+<link rel="stylesheet" href="../site.css">
+<header class="top"><div><b><a href="../">tunesmith</a></b><nav><a href="../#play">Play</a><a href="./">Wiki</a><a href="https://github.com/7h30th3r0n3/tunesmith">GitHub</a></nav></div></header>
+<div class="wrap docs">
+<aside><nav aria-label="Wiki pages"><a href="./">Overview</a><a href="Install.html">Install</a><a href="Your-first-song.html">Your first song</a><a href="Language.html">Language</a><a href="Sounds.html">Sounds</a><a href="Sound-effects.html" aria-current="page">Sound effects</a><a href="Music-for-video.html">Music for video</a><a href="Games-and-apps.html">Games and apps</a><a href="Recipes.html">Recipes</a><a href="The-report.html">The report</a><a href="MCP-server.html">MCP server</a><a href="JavaScript-API.html">JavaScript API</a><a href="Questions.html">Questions</a></nav></aside>
+<main>
+<h1 id="sound-effects">Sound effects</h1>
+<p>16 effects for video, games and apps. Use them in a song with <code>cue</code>, or save one to a file.</p>
+<div class="copy"><pre>tunesmith sfx whoosh -o whoosh.wav
+tunesmith sfx coin -o coin.wav pitch=3 len=2</pre><button>Copy</button></div>
+<h2 id="for-video">For video</h2>
+<table><thead><tr><th>Name</th><th>What it is</th><th>Seconds</th></tr></thead><tbody><tr><td><code>whoosh</code></td><td>air passing, for transitions</td><td>0.7</td></tr><tr><td><code>swipe</code></td><td>short whoosh, for small moves</td><td>0.22</td></tr><tr><td><code>riser</code></td><td>tension up, ends on the hit</td><td>2</td></tr><tr><td><code>impact</code></td><td>big low hit, for a logo or a title</td><td>1.8</td></tr><tr><td><code>shimmer</code></td><td>sparkle, for a reveal</td><td>1.6</td></tr><tr><td><code>glitch</code></td><td>digital stutter</td><td>0.35</td></tr></tbody></table>
+<p>All of them, in that order:</p>
+<div class="tune"><pre tabindex="0">cue 0.35 whoosh
+cue 1.21 swipe
+cue 3.72 riser
+cue 4.12 impact
+cue 6.32 shimmer
+cue 8.32 glitch</pre><div class="bar"><button>Play</button><a class="btn" href="../">Edit this song</a><span class="msg" role="status"></span></div></div>
+<h2 id="for-apps">For apps</h2>
+<table><thead><tr><th>Name</th><th>What it is</th><th>Seconds</th></tr></thead><tbody><tr><td><code>click</code></td><td>button or mouse click</td><td>0.04</td></tr><tr><td><code>tick</code></td><td>softer click, for counters and lists</td><td>0.05</td></tr><tr><td><code>pop</code></td><td>something appears</td><td>0.12</td></tr><tr><td><code>key</code></td><td>one keyboard key</td><td>0.07</td></tr><tr><td><code>success</code></td><td>two rising notes</td><td>0.9</td></tr><tr><td><code>error</code></td><td>two low buzzes</td><td>0.4</td></tr></tbody></table>
+<p>All of them, in that order:</p>
+<div class="tune"><pre tabindex="0">cue 0 click
+cue 0.44 tick
+cue 0.89 pop
+cue 1.41 key
+cue 1.88 success
+cue 3.18 error</pre><div class="bar"><button>Play</button><a class="btn" href="../">Edit this song</a><span class="msg" role="status"></span></div></div>
+<h2 id="for-games">For games</h2>
+<table><thead><tr><th>Name</th><th>What it is</th><th>Seconds</th></tr></thead><tbody><tr><td><code>coin</code></td><td>game pickup</td><td>0.5</td></tr><tr><td><code>jump</code></td><td>game jump</td><td>0.22</td></tr><tr><td><code>laser</code></td><td>game shot</td><td>0.3</td></tr><tr><td><code>explosion</code></td><td>noise blast</td><td>1.4</td></tr></tbody></table>
+<p>All of them, in that order:</p>
+<div class="tune"><pre tabindex="0">cue 0 coin
+cue 0.9 jump
+cue 1.52 laser
+cue 2.22 explosion</pre><div class="bar"><button>Play</button><a class="btn" href="../">Edit this song</a><span class="msg" role="status"></span></div></div>
+<h2 id="settings">Settings</h2>
+<table><thead><tr><th>Setting</th><th>Range</th><th></th></tr></thead><tbody><tr><td><code>gain</code></td><td>-40 to 12 dB</td><td>volume</td></tr><tr><td><code>pitch</code></td><td>-36 to 36</td><td>semitones</td></tr><tr><td><code>len</code></td><td>.2 to 6</td><td>2 is twice as long</td></tr><tr><td><code>pan</code></td><td>-1 to 1</td><td>left to right</td></tr></tbody></table>
+<p>A <code>riser</code> ends on its cue. A <code>whoosh</code> and a <code>swipe</code> peak on it. All the others start on it.</p>
+</main>
+</div>
+<footer><div class="wrap"><a href="https://github.com/7h30th3r0n3/tunesmith/edit/main/wiki/Sound-effects.md">Edit this page</a><a href="Sound-effects.md">Read as Markdown</a><a href="https://github.com/7h30th3r0n3/tunesmith/issues">Report a problem</a></div></footer>
+<script type="module" src="wiki.js"></script>
+</html>

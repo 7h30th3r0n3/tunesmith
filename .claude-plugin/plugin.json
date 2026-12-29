@@ -1,0 +1,10 @@
+{
+  "name": "tunesmith",
+  "version": "0.2.0",
+  "description": "Compose music and sound effects as text and render them to WAV, MP3, MIDI or video. No samples, no audio model, no API key.",
+  "homepage": "https://7h30th3r0n3.github.io/tunesmith/",
+  "repository": "https://github.com/7h30th3r0n3/tunesmith",
+  "license": "MIT",
+  "keywords": ["music", "audio", "sound-effects", "video"],
+  "mcpServers": { "tunesmith": { "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/tunesmith.mjs", "mcp"] } }
+}

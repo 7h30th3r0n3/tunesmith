@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The report - tunesmith wiki</title>
+<meta name="description" content="An agent cannot hear what it made. So every render measures the audio and says what stands out:">
+<meta property="og:title" content="The report - tunesmith wiki">
+<meta property="og:image" content="https://7h30th3r0n3.github.io/tunesmith/docs/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://7h30th3r0n3.github.io/tunesmith/wiki/The-report.html">
+<link rel="alternate" type="text/markdown" href="The-report.md">
+<link rel="icon" href="../docs/icon.svg">
+<link rel="stylesheet" href="../site.css">
+<header class="top"><div><b><a href="../">tunesmith</a></b><nav><a href="../#play">Play</a><a href="./">Wiki</a><a href="https://github.com/7h30th3r0n3/tunesmith">GitHub</a></nav></div></header>
+<div class="wrap docs">
+<aside><nav aria-label="Wiki pages"><a href="./">Overview</a><a href="Install.html">Install</a><a href="Your-first-song.html">Your first song</a><a href="Language.html">Language</a><a href="Sounds.html">Sounds</a><a href="Sound-effects.html">Sound effects</a><a href="Music-for-video.html">Music for video</a><a href="Games-and-apps.html">Games and apps</a><a href="Recipes.html">Recipes</a><a href="The-report.html" aria-current="page">The report</a><a href="MCP-server.html">MCP server</a><a href="JavaScript-API.html">JavaScript API</a><a href="Questions.html">Questions</a></nav></aside>
+<main>
+<h1 id="the-report">The report</h1>
+<p>An agent cannot hear what it made. So every render measures the audio and says what stands out:</p>
+<div class="copy"><pre>Night Drive: 61.28s, 98 bpm, A minor
+loudness -14 LUFS, peak -1.2 dB, low/mid/high 55.4/41.9/2.7%
+sections intro@0s verse@9.8s chorus@29.39s outro@48.98s
+  pad     88 notes   -7.5 dB F3-B4
+  kick    56 notes      0 dB
+check: nothing stands out</pre><button>Copy</button></div>
+<ul><li><strong>loudness</strong> is measured the way streaming services do it (ITU-R BS.1770). -14 LUFS is a common level online.</li><li><strong>low/mid/high</strong> is where the energy is: under 200 Hz, between, and over 3 kHz.</li><li><strong>the dB of each track</strong> is compared with the loudest one.</li></ul>
+<h2 id="what-check-can-say">What &quot;check&quot; can say</h2>
+<table><thead><tr><th>It says</th><th>It means</th><th>Try</th></tr></thead><tbody><tr><td>notes are outside the key</td><td>maybe a wrong note, maybe on purpose</td><td>listen, or fix the note</td></tr><tr><td>probably inaudible</td><td>a track is 30 dB or more under the loudest</td><td>raise its <code>gain</code></td></tr><tr><td>energy is under 200 Hz</td><td>boomy, and silent on a phone</td><td>lower <code>bass</code>, <code>sub</code> or <code>kick</code></td></tr><tr><td>almost nothing under 200 Hz</td><td>thin</td><td>add <code>bass</code></td></tr><tr><td>sounds dull</td><td>no highs</td><td>raise <code>hat</code>, or a <code>cutoff</code></td></tr><tr><td>may sound harsh</td><td>too many highs</td><td>lower <code>hat</code>, or a <code>cutoff</code></td></tr><tr><td>the limiter is cutting</td><td>drums are too loud for the target</td><td>lower them, or <code>loudness -16</code></td></tr><tr><td>left and right cancel out</td><td>parts vanish on a phone speaker</td><td>use less <code>pan</code></td></tr><tr><td>the same section plays the whole time</td><td>it never changes</td><td>add a second section</td></tr></tbody></table>
+<p>These are measurements, not taste. A clean report means nothing is broken. It does not mean the song is good, so play it to a human.</p>
+<h2 id="as-data">As data</h2>
+<p><code>--json</code> prints the same report for a script. An agent can loop on it: render, read <code>check</code>, edit, render.</p>
+</main>
+</div>
+<footer><div class="wrap"><a href="https://github.com/7h30th3r0n3/tunesmith/edit/main/wiki/The-report.md">Edit this page</a><a href="The-report.md">Read as Markdown</a><a href="https://github.com/7h30th3r0n3/tunesmith/issues">Report a problem</a></div></footer>
+<script type="module" src="wiki.js"></script>
+</html>

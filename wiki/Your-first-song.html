@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your first song - tunesmith wiki</title>
+<meta name="description" content="Five steps. Each block is a complete song: press Play at every step to hear what changed.">
+<meta property="og:title" content="Your first song - tunesmith wiki">
+<meta property="og:image" content="https://7h30th3r0n3.github.io/tunesmith/docs/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://7h30th3r0n3.github.io/tunesmith/wiki/Your-first-song.html">
+<link rel="alternate" type="text/markdown" href="Your-first-song.md">
+<link rel="icon" href="../docs/icon.svg">
+<link rel="stylesheet" href="../site.css">
+<header class="top"><div><b><a href="../">tunesmith</a></b><nav><a href="../#play">Play</a><a href="./">Wiki</a><a href="https://github.com/7h30th3r0n3/tunesmith">GitHub</a></nav></div></header>
+<div class="wrap docs">
+<aside><nav aria-label="Wiki pages"><a href="./">Overview</a><a href="Install.html">Install</a><a href="Your-first-song.html" aria-current="page">Your first song</a><a href="Language.html">Language</a><a href="Sounds.html">Sounds</a><a href="Sound-effects.html">Sound effects</a><a href="Music-for-video.html">Music for video</a><a href="Games-and-apps.html">Games and apps</a><a href="Recipes.html">Recipes</a><a href="The-report.html">The report</a><a href="MCP-server.html">MCP server</a><a href="JavaScript-API.html">JavaScript API</a><a href="Questions.html">Questions</a></nav></aside>
+<main>
+<h1 id="your-first-song">Your first song</h1>
+<p>Five steps. Each block is a complete song: press Play at every step to hear what changed.</p>
+<h2 id="1-a-beat">1. A beat</h2>
+<p>Sixteen characters are one bar. <code>x</code> is a hit, <code>.</code> is silence. Patterns repeat until the section ends.</p>
+<div class="tune"><pre tabindex="0">bpm 96
+section a 4
+  kick  x.....x.x.......
+  snare ....x.......x...
+  hat   x.x.x.x.x.x.x.x.</pre><div class="bar"><button>Play</button><a class="btn" href="../">Edit this song</a><span class="msg" role="status"></span></div></div>
+<h2 id="2-chords">2. Chords</h2>
+<p><code>chords</code> gives one chord per bar. It makes no sound alone: other parts follow it. <code>keys hold</code> sustains them, and <code>bass root</code> plays the lowest note in a rhythm.</p>
+<div class="tune"><pre tabindex="0">bpm 96
+key A minor
+section a 4
+  chords Am7 Fmaj7 C G
+  kick  x.....x.x.......
+  snare ....x.......x...
+  hat   x.x.x.x.x.x.x.x.
+  bass  root x..x..x...x.x...
+  keys  hold</pre><div class="bar"><button>Play</button><a class="btn" href="../">Edit this song</a><span class="msg" role="status"></span></div></div>
+<h2 id="3-a-melody">3. A melody</h2>
+<p><code>E5:1.5</code> is the note E5 for one and a half beats. <code>-</code> is a rest. <code>|</code> marks a bar, and tunesmith tells you if the bar is too short or too long.</p>
+<div class="tune"><pre tabindex="0">bpm 96
+key A minor
+section a 4
+  chords Am7 Fmaj7 C G
+  kick  x.....x.x.......
+  snare ....x.......x...
+  hat   x.x.x.x.x.x.x.x.
+  bass  root x..x..x...x.x...
+  keys  hold
+  lead  -:2 E5:.5 D5:.5 C5:1 | A4:3 -:1 | -:2 E5:.5 D5:.5 C5:1 | D5:3 -:1</pre><div class="bar"><button>Play</button><a class="btn" href="../">Edit this song</a><span class="msg" role="status"></span></div></div>
+<p>The melody says one short thing, waits, then says it again with another ending. That does more than twice as many notes would.</p>
+<h2 id="4-two-sections">4. Two sections</h2>
+<p>A song that never changes gets boring after eight bars. Give it a second part and put them in order with <code>play</code>.</p>
+<div class="tune"><pre tabindex="0">bpm 96
+key A minor
+section verse 4
+  chords Am7 Fmaj7 C G
+  kick  x.....x.x.......
+  snare ....x.......x...
+  hat   x.x.x.x.x.x.x.x.
+  bass  root x..x..x...x.x...
+  keys  hold
+  lead  -:2 E5:.5 D5:.5 C5:1 | A4:3 -:1 | -:2 E5:.5 D5:.5 C5:1 | D5:3 -:1
+section chorus 4 gain=1
+  chords F G Am C/E
+  kick  x...x...x...x...
+  clap  ....x.......x...
+  ohat  ..x...x...x...x.
+  bass  root x.xx..x.x.xx..x.
+  pad   hold
+  lead  A5:1.5 G5:.5 E5:2 | D5:1.5 E5:.5 G5:2 | C5:1.5 D5:.5 E5:2 | G5:4
+play verse chorus</pre><div class="bar"><button>Play</button><a class="btn" href="../">Edit this song</a><span class="msg" role="status"></span></div></div>
+<h2 id="5-your-own-voices">5. Your own voices</h2>
+<p><code>voice</code> makes a new track from a built-in sound, with its own settings.</p>
+<div class="tune"><pre tabindex="0">bpm 96
+key A minor
+swing .2
+voice glass = pluck pan=.4 gain=-9 delay=.4
+voice warm = pad cutoff=1400
+section a 4
+  chords Am9 Fmaj7 C G
+  kick  x.....x.x.......
+  rim   ....x.......x...
+  shaker xoxoxoxoxoxoxoxo
+  bass  root x..x..x...x.x...
+  warm  hold
+  glass arp updown 16</pre><div class="bar"><button>Play</button><a class="btn" href="../">Edit this song</a><span class="msg" role="status"></span></div></div>
+<p>Next: <a href="Language.html">the full language</a>, or <a href="Recipes.html">recipes</a> to start from.</p>
+</main>
+</div>
+<footer><div class="wrap"><a href="https://github.com/7h30th3r0n3/tunesmith/edit/main/wiki/Your-first-song.md">Edit this page</a><a href="Your-first-song.md">Read as Markdown</a><a href="https://github.com/7h30th3r0n3/tunesmith/issues">Report a problem</a></div></footer>
+<script type="module" src="wiki.js"></script>
+</html>

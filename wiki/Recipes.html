@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recipes - tunesmith wiki</title>
+<meta name="description" content="Complete songs to copy, play and change. More of them are in examples.">
+<meta property="og:title" content="Recipes - tunesmith wiki">
+<meta property="og:image" content="https://7h30th3r0n3.github.io/tunesmith/docs/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://7h30th3r0n3.github.io/tunesmith/wiki/Recipes.html">
+<link rel="alternate" type="text/markdown" href="Recipes.md">
+<link rel="icon" href="../docs/icon.svg">
+<link rel="stylesheet" href="../site.css">
+<header class="top"><div><b><a href="../">tunesmith</a></b><nav><a href="../#play">Play</a><a href="./">Wiki</a><a href="https://github.com/7h30th3r0n3/tunesmith">GitHub</a></nav></div></header>
+<div class="wrap docs">
+<aside><nav aria-label="Wiki pages"><a href="./">Overview</a><a href="Install.html">Install</a><a href="Your-first-song.html">Your first song</a><a href="Language.html">Language</a><a href="Sounds.html">Sounds</a><a href="Sound-effects.html">Sound effects</a><a href="Music-for-video.html">Music for video</a><a href="Games-and-apps.html">Games and apps</a><a href="Recipes.html" aria-current="page">Recipes</a><a href="The-report.html">The report</a><a href="MCP-server.html">MCP server</a><a href="JavaScript-API.html">JavaScript API</a><a href="Questions.html">Questions</a></nav></aside>
+<main>
+<h1 id="recipes">Recipes</h1>
+<p>Complete songs to copy, play and change. More of them are in <a href="https://github.com/7h30th3r0n3/tunesmith/tree/main/examples">examples</a>.</p>
+<h2 id="lofi">Lofi</h2>
+<p>Slow, with swing, seventh and ninth chords, and soft drums.</p>
+<div class="tune"><pre tabindex="0">bpm 76
+swing .3
+key D dorian
+section a 4
+  chords Dm9 G9 Cmaj9 Am7
+  kick   x.....o...x.....
+  snare  ....x.......x..o
+  hat    x.x.x.x.x.x.x.x.
+  bass   root x.....x...x.....
+  keys   hold
+  guitar -:1 F4:.5 A4:.5 B4:1 A4:1 | G4:3 E4:1 | -:1 F4:.5 A4:.5 D5:1 B4:1 | C5:4</pre><div class="bar"><button>Play</button><a class="btn" href="../">Edit this song</a><span class="msg" role="status"></span></div></div>
+<h2 id="techno">Techno</h2>
+<p>Around 130 bpm, a kick on every beat, one chord and small changes.</p>
+<div class="tune"><pre tabindex="0">bpm 130
+key F minor
+voice acid = bass cutoff=2600 center=48 gain=-13 delay=.15
+voice chord = strings attack=.005 release=.15 delay=.35 gain=-15
+section a 8
+  chords Fm9
+  kick   X...X...X...X...
+  clap   ....x.......x...
+  hat    ..x...x...x...x.
+  shaker xoxoxoxoxoxoxoxo
+  sub    root ..x...x...x...x.
+  acid   F2:.25 F3:.25 -:.25 F2:.25 Ab2:.25 -:.25 F2:.25 C3:.25 -:.25 F2:.25 Eb3:.25 -:.25 F2:.25 Ab2:.25 C3:.25 Eb2:.25
+  chord  stab ...x..x.........</pre><div class="bar"><button>Play</button><a class="btn" href="../">Edit this song</a><span class="msg" role="status"></span></div></div>
+<h2 id="8bit">8-bit</h2>
+<p><code>square</code> for the melody, and a fast arpeggio in place of chords.</p>
+<div class="tune"><pre tabindex="0">bpm 150
+key C major
+voice echo = square gain=-24 pan=.4
+section a 4
+  chords C G/B Am F
+  kick   x...x...x...x...
+  snare  ....x.......x.x.
+  bass   root x.x.x.x.x.x.x.x.
+  echo   arp up 16
+  square E5:.5 G5:.5 C6:1 B5:.5 G5:.5 E5:1 | D5:.5 G5:.5 B5:1 A5:.5 G5:.5 D5:1 | C5:.5 E5:.5 A5:1 G5:.5 E5:.5 C5:1 | F5:1 A5:1 G5:2</pre><div class="bar"><button>Play</button><a class="btn" href="../">Edit this song</a><span class="msg" role="status"></span></div></div>
+<h2 id="drum-and-bass">Drum and bass</h2>
+<p>Fast drums over slow chords.</p>
+<div class="tune"><pre tabindex="0">bpm 172
+key E minor
+section a 8
+  chords Em9 Em9 Cmaj7 Cmaj7 G G D D
+  kick   x.........x.....
+  snare  ....x.......x...
+  hat    x.xxx.x.x.xxx.x.
+  sub    root x.......x.x.....
+  pad    hold
+  pluck  B5:3 G5:1 | F#5:4 | E5:3 G5:1 | B5:4</pre><div class="bar"><button>Play</button><a class="btn" href="../">Edit this song</a><span class="msg" role="status"></span></div></div>
+<h2 id="waltz">Waltz</h2>
+<p>Three beats in a bar, so a bar is 12 characters.</p>
+<div class="tune"><pre tabindex="0">bpm 104
+beats 3
+key G major
+voice left = piano center=48 pan=-.2 gain=-14
+section a 8
+  chords G Em C D G Bm C D
+  left   arp up 4
+  piano  D5:2 B4:1 | G4:2 A4:1 | C5:1.5 B4:.5 G4:1 | A4:3 | D5:2 G5:1 | F#5:2 D5:1 | E5:1.5 D5:.5 C5:1 | A4:3</pre><div class="bar"><button>Play</button><a class="btn" href="../">Edit this song</a><span class="msg" role="status"></span></div></div>
+<h2 id="ambient">Ambient</h2>
+<p>No drums, long notes, a lot of reverb.</p>
+<div class="tune"><pre tabindex="0">bpm 60
+key D lydian
+voice air = pad reverb=.8 cutoff=1800 attack=2 release=4
+voice drop = bell reverb=.8 delay=.5 gain=-16
+section a 4 fade=in
+  chords Dmaj9 E6
+  air  hold
+  drop A5:3 F#5:1 | -:4 | E6:2 C#6:2 | -:4</pre><div class="bar"><button>Play</button><a class="btn" href="../">Edit this song</a><span class="msg" role="status"></span></div></div>
+</main>
+</div>
+<footer><div class="wrap"><a href="https://github.com/7h30th3r0n3/tunesmith/edit/main/wiki/Recipes.md">Edit this page</a><a href="Recipes.md">Read as Markdown</a><a href="https://github.com/7h30th3r0n3/tunesmith/issues">Report a problem</a></div></footer>
+<script type="module" src="wiki.js"></script>
+</html>

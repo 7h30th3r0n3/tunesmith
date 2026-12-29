@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // tunesmith: a music and sound engine for AI agents. One file, no dependencies.
 // Text in, finished audio out, plus a report on what an agent cannot hear.
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 export const SR = 48000;
 const TAU = Math.PI * 2;
 const db = d => 10 ** (d / 20);
@@ -57,7 +57,7 @@ export function parseChord(s) {
 const V = (kind, gain, pan, reverb, delay, duck, more = {}) => ({ kind, gain, pan, reverb, delay, duck, ...more });
 export const VOICES = {
   kick: V('kick', -4, 0, 0, 0, 0), snare: V('snare', -6.5, 0, .16, 0, 0), clap: V('clap', -7, .05, .22, 0, 0),
-  hat: V('hat', -11, .22, .03, 0, 0), ohat: V('ohat', -15, .22, .06, 0, 0), shaker: V('shaker', -13, -.3, .06, 0, 0),
+  hat: V('hat', -8, .22, .03, 0, 0), ohat: V('ohat', -12.5, .22, .06, 0, 0), shaker: V('shaker', -11, -.3, .06, 0, 0),
   rim: V('rim', -10, -.18, .14, 0, 0), tom: V('tom', -10, -.1, .16, 0, 0), crash: V('crash', -17, .1, .25, 0, 0),
   bass: V('bass', -10, 0, 0, 0, .5, { cutoff: 1100, center: 36 }), sub: V('sub', -11, 0, 0, 0, .6, { center: 33 }),
   pad: V('pad', -20, 0, .4, 0, .4, { cutoff: 2600, attack: .5, release: 1.2, center: 60 }),
@@ -601,37 +601,74 @@ COMMANDS
   tunesmith song.tune --stems dir     one file per track
   tunesmith sfx whoosh -o whoosh.wav  one sound effect. pitch=3 len=2 also work
   tunesmith spec                      this page
+  tunesmith mcp                       run as an MCP server
 
 CRAFT   Leave space: 4 to 6 tracks. Give the melody rests and repeat a short idea with one change.
         Change something every 4 or 8 bars. Put the hook where the bass is simple.
         Read "check" in the report, fix it, render again.`;
 
 /* ---------- command line ---------- */
-async function main(argv) {
+async function save(out, outF, size = '1280x720') {
   const fs = await import('node:fs'), path = await import('node:path'), { spawn } = await import('node:child_process');
+  const ff = (a, feed) => new Promise((ok, no) => { const p = spawn('ffmpeg', ['-v', 'error', '-y', ...a], { stdio: ['pipe', 'ignore', 'inherit'] }); p.on('error', () => no(new Error('this format needs ffmpeg. Install it, or use -o song.wav'))); p.on('close', c => (c ? no(new Error('ffmpeg failed')) : ok())); p.stdin.on('error', () => {}); feed(p.stdin); });
+  const ext = path.extname(outF).toLowerCase(), data = () => wav(out.L, out.R);
+  if (ext === '.wav') fs.writeFileSync(outF, data());
+  else if (ext === '.mid') fs.writeFileSync(outF, midi(out.song, out.sch));
+  else if (['.mp3', '.m4a', '.ogg', '.flac'].includes(ext)) await ff(['-i', 'pipe:0', ...(ext === '.flac' ? [] : ['-b:a', '224k']), outF], s => s.end(data()));
+  else if (ext === '.mp4') {
+    const [W, H] = size.split('x').map(Number); if (!(W > 63 && H > 63 && W % 2 === 0 && H % 2 === 0)) throw new Error('--size needs even numbers, for example 1080x1920');
+    const os = await import('node:os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tunesmith-')), tmp = path.join(dir, 'a.wav'), paint = painter(out, W, H), fps = 30, n = Math.ceil(out.dur * fps);
+    fs.writeFileSync(tmp, data());
+    try { await ff(['-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-r', String(fps), '-i', 'pipe:0', '-i', tmp, '-c:v', 'libx264', '-preset', 'fast', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '224k', '-shortest', '-movflags', '+faststart', outF], async s => { let wake = () => {}; s.on('drain', () => wake()); s.on('close', () => wake()); for (let i = 0; i < n && !s.destroyed; i++) if (!s.write(paint(i / fps)) && !s.destroyed) await new Promise(r => { wake = r; }); s.end(); }); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  } else throw new Error(`cannot write "${ext || outF}". Use .wav .mp3 .m4a .ogg .flac .mid or .mp4`);
+}
+function sfxText(name, opts = []) {
+  const len = +(opts.find(x => x.startsWith('len='))?.slice(4) || 1);
+  return `title ${name}\nloudness -16\ncue ${(SFX[name]?.d || 0) * len * (LEAD[name] || 0)} ${[name, ...opts].join(' ')}`;
+}
+async function mcp() { // Model Context Protocol over stdio: one JSON message per line
+  const { createInterface } = await import('node:readline'), path = await import('node:path');
+  const str = description => ({ type: 'string', description }), num = description => ({ type: 'number', description });
+  const file = str('Where to write the result. The ending picks the format: .wav .mid, or with ffmpeg .mp3 .m4a .ogg .flac .mp4');
+  const tools = [
+    { name: 'tunesmith_spec', description: 'The tunesmith music language on one page. Read it once before writing a song.', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true } },
+    { name: 'tunesmith_render', description: 'Turn tunesmith text into finished audio, and get a report on loudness, balance and out-of-key notes. Fix what "check" says and render again. Leave out path for the report alone.', inputSchema: { type: 'object', properties: { text: str('The song in the tunesmith language'), path: file }, required: ['text'] } },
+    { name: 'tunesmith_sfx', description: `Write one sound effect to a file. Names: ${Object.entries(SFX).map(([k, s]) => `${k} (${s.about})`).join(', ')}`, inputSchema: { type: 'object', properties: { name: { type: 'string', enum: Object.keys(SFX) }, path: file, pitch: num('Semitones, -36 to 36'), len: num('Length multiplier, .2 to 6') }, required: ['name', 'path'] } },
+  ];
+  const run = async (name, a = {}) => {
+    if (name === 'tunesmith_spec') return SPEC.split('\nCOMMANDS')[0] + SPEC.slice(SPEC.indexOf('\n\nCRAFT'));
+    const isSfx = name === 'tunesmith_sfx', text = isSfx ? sfxText(a.name, ['pitch', 'len'].filter(k => a[k] !== undefined).map(k => `${k}=${a[k]}`)) : a.text;
+    if (typeof text !== 'string') throw new Error('text is missing');
+    const out = render(text); if (a.path) await save(out, a.path);
+    return formatReport(out.report) + (a.path ? `\nwrote ${path.resolve(a.path)}` : '');
+  };
+  const send = m => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n');
+  for await (const line of createInterface({ input: process.stdin })) {
+    let m; try { m = JSON.parse(line); } catch { if (line.trim()) send({ id: null, error: { code: -32700, message: 'not JSON' } }); continue; }
+    if (m?.id === undefined) continue; // notifications need no answer
+    if (m.method === 'initialize') send({ id: m.id, result: { protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'tunesmith', version: VERSION } } });
+    else if (m.method === 'ping') send({ id: m.id, result: {} });
+    else if (m.method === 'tools/list') send({ id: m.id, result: { tools } });
+    else if (m.method === 'tools/call' && tools.some(t => t.name === m.params?.name)) {
+      let text, isError = false; try { text = await run(m.params.name, m.params.arguments); } catch (e) { text = e.message; isError = true; }
+      send({ id: m.id, result: { content: [{ type: 'text', text }], isError } });
+    } else send({ id: m.id, error: { code: m.method === 'tools/call' ? -32602 : -32601, message: `unknown ${m.method === 'tools/call' ? 'tool' : 'method'}` } });
+  }
+}
+async function main(argv) {
+  const fs = await import('node:fs'), path = await import('node:path');
   const args = [...argv], flag = (f, val) => { const i = args.indexOf(f); if (i < 0) return null; const r = args.splice(i, val ? 2 : 1); if (val && r[1] === undefined) throw new Error(`${f} needs a value`); return val ? r[1] : true; };
   const outF = flag('-o', true), json = flag('--json'), stemDir = flag('--stems', true), size = flag('--size', true) || '1280x720';
   if (flag('--version')) return console.log(VERSION);
   if (!args.length || ['spec', 'help', '--help', '-h'].includes(args[0])) return console.log(SPEC);
+  if (args[0] === 'mcp') return mcp();
   const bad = args.find(a => a.startsWith('--')); if (bad) throw new Error(`unknown option ${bad}. Run "tunesmith spec"`);
   let text;
-  if (args[0] === 'sfx') { if (!args[1]) return console.log(Object.entries(SFX).map(([k, s]) => `${k.padEnd(10)} ${s.about}`).join('\n')); const opts = args.slice(2), len = +(opts.find(x => x.startsWith('len='))?.slice(4) || 1); text = `title ${args[1]}\nloudness -16\ncue ${(SFX[args[1]]?.d || 0) * len * (LEAD[args[1]] || 0)} ${args.slice(1).join(' ')}`; }
+  if (args[0] === 'sfx') { if (!args[1]) return console.log(Object.entries(SFX).map(([k, s]) => `${k.padEnd(10)} ${s.about}`).join('\n')); text = sfxText(args[1], args.slice(2)); }
   else text = args[0] === '-' ? fs.readFileSync(0, 'utf8') : fs.readFileSync(args[0], 'utf8');
   const out = render(text, { stems: !!stemDir });
-  const ff = (a, feed) => new Promise((ok, no) => { const p = spawn('ffmpeg', ['-v', 'error', '-y', ...a], { stdio: ['pipe', 'inherit', 'inherit'] }); p.on('error', () => no(new Error('this format needs ffmpeg. Install it, or use -o song.wav'))); p.on('close', c => (c ? no(new Error('ffmpeg failed')) : ok())); p.stdin.on('error', () => {}); feed(p.stdin); });
   if (stemDir) { fs.mkdirSync(stemDir, { recursive: true }); for (const [k, [l, r]] of Object.entries(out.stems)) fs.writeFileSync(path.join(stemDir, `${k}.wav`), wav(l, r)); }
-  if (outF) {
-    const ext = path.extname(outF).toLowerCase(), data = () => wav(out.L, out.R);
-    if (ext === '.wav') fs.writeFileSync(outF, data());
-    else if (ext === '.mid') fs.writeFileSync(outF, midi(out.song, out.sch));
-    else if (['.mp3', '.m4a', '.ogg', '.flac'].includes(ext)) await ff(['-i', 'pipe:0', ...(ext === '.flac' ? [] : ['-b:a', '224k']), outF], s => s.end(data()));
-    else if (ext === '.mp4') {
-      const [W, H] = size.split('x').map(Number); if (!(W > 63 && H > 63 && W % 2 === 0 && H % 2 === 0)) throw new Error('--size needs even numbers, for example 1080x1920');
-      const os = await import('node:os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tunesmith-')), tmp = path.join(dir, 'a.wav'), paint = painter(out, W, H), fps = 30, n = Math.ceil(out.dur * fps);
-      fs.writeFileSync(tmp, data());
-      try { await ff(['-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-r', String(fps), '-i', 'pipe:0', '-i', tmp, '-c:v', 'libx264', '-preset', 'fast', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '224k', '-shortest', '-movflags', '+faststart', outF], async s => { let wake = () => {}; s.on('drain', () => wake()); s.on('close', () => wake()); for (let i = 0; i < n && !s.destroyed; i++) if (!s.write(paint(i / fps)) && !s.destroyed) await new Promise(r => { wake = r; }); s.end(); }); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
-    } else throw new Error(`cannot write "${ext || outF}". Use .wav .mp3 .m4a .ogg .flac .mid or .mp4`);
-  }
+  if (outF) await save(out, outF, size);
   console.log(json ? JSON.stringify(out.report, null, 2) : formatReport(out.report) + (outF ? `\nwrote ${outF}` : ''));
 }
 if (typeof process !== 'undefined' && process.argv?.[1]) {

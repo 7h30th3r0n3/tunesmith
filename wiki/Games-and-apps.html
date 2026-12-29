@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sounds for a game or an app - tunesmith wiki</title>
+<meta name="description" content="Each one is a small file you can ship. pitch is in semitones and len stretches it.">
+<meta property="og:title" content="Sounds for a game or an app - tunesmith wiki">
+<meta property="og:image" content="https://7h30th3r0n3.github.io/tunesmith/docs/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://7h30th3r0n3.github.io/tunesmith/wiki/Games-and-apps.html">
+<link rel="alternate" type="text/markdown" href="Games-and-apps.md">
+<link rel="icon" href="../docs/icon.svg">
+<link rel="stylesheet" href="../site.css">
+<header class="top"><div><b><a href="../">tunesmith</a></b><nav><a href="../#play">Play</a><a href="./">Wiki</a><a href="https://github.com/7h30th3r0n3/tunesmith">GitHub</a></nav></div></header>
+<div class="wrap docs">
+<aside><nav aria-label="Wiki pages"><a href="./">Overview</a><a href="Install.html">Install</a><a href="Your-first-song.html">Your first song</a><a href="Language.html">Language</a><a href="Sounds.html">Sounds</a><a href="Sound-effects.html">Sound effects</a><a href="Music-for-video.html">Music for video</a><a href="Games-and-apps.html" aria-current="page">Games and apps</a><a href="Recipes.html">Recipes</a><a href="The-report.html">The report</a><a href="MCP-server.html">MCP server</a><a href="JavaScript-API.html">JavaScript API</a><a href="Questions.html">Questions</a></nav></aside>
+<main>
+<h1 id="sounds-for-a-game-or-an-app">Sounds for a game or an app</h1>
+<h2 id="sound-effects">Sound effects</h2>
+<p>Each one is a small file you can ship. <code>pitch</code> is in semitones and <code>len</code> stretches it.</p>
+<div class="copy"><pre>tunesmith sfx coin -o coin.wav
+tunesmith sfx jump -o jump.wav pitch=4
+tunesmith sfx explosion -o boom.wav pitch=-6 len=1.5</pre><button>Copy</button></div>
+<p>Make three versions of a sound that plays often, one semitone apart, and pick one at random. It stops sounding like a machine.</p>
+<h2 id="music-that-loops">Music that loops</h2>
+<p>By default a song keeps a tail for the reverb. For a loop, set <code>length</code> to the exact length of the music: bars × beats × 60 / bpm. Four bars at 150 bpm last 6.4 seconds.</p>
+<div class="tune"><pre tabindex="0">title Loop
+bpm 150
+key C major
+length 6.4
+section a 4
+  chords C G/B Am F
+  kick   x...x...x...x...
+  snare  ....x.......x...
+  bass   root x.x.x.x.x.x.x.x.
+  square E5:.5 G5:.5 C6:1 B5:.5 G5:.5 E5:1 | D5:.5 G5:.5 B5:1 A5:.5 G5:.5 D5:1 | C5:.5 E5:.5 A5:1 G5:.5 E5:.5 C5:1 | F5:1 A5:1 G5:2</pre><div class="bar"><button>Play</button><a class="btn" href="../">Edit this song</a><span class="msg" role="status"></span></div></div>
+<p>The last 20 milliseconds fade out so the end does not click. On a loop with a pad or a long reverb you may hear that small dip. Loops with drums hide it.</p>
+<h2 id="layers">Layers</h2>
+<p>Render the same song with <code>--stems out/</code> to get one file per track. Start them together in your engine, then bring the drums in when a fight starts.</p>
+<h2 id="in-the-browser-without-audio-files">In the browser, without audio files</h2>
+<p>The engine is a JavaScript module, so a web game can make its sounds at load time. See <a href="JavaScript-API.html">JavaScript API</a>.</p>
+</main>
+</div>
+<footer><div class="wrap"><a href="https://github.com/7h30th3r0n3/tunesmith/edit/main/wiki/Games-and-apps.md">Edit this page</a><a href="Games-and-apps.md">Read as Markdown</a><a href="https://github.com/7h30th3r0n3/tunesmith/issues">Report a problem</a></div></footer>
+<script type="module" src="wiki.js"></script>
+</html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Music for a video - tunesmith wiki</title>
+<meta name="description" content="A video made by an agent is often silent. Here is how to score one, with the hits on the cuts.">
+<meta property="og:title" content="Music for a video - tunesmith wiki">
+<meta property="og:image" content="https://7h30th3r0n3.github.io/tunesmith/docs/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://7h30th3r0n3.github.io/tunesmith/wiki/Music-for-video.html">
+<link rel="alternate" type="text/markdown" href="Music-for-video.md">
+<link rel="icon" href="../docs/icon.svg">
+<link rel="stylesheet" href="../site.css">
+<header class="top"><div><b><a href="../">tunesmith</a></b><nav><a href="../#play">Play</a><a href="./">Wiki</a><a href="https://github.com/7h30th3r0n3/tunesmith">GitHub</a></nav></div></header>
+<div class="wrap docs">
+<aside><nav aria-label="Wiki pages"><a href="./">Overview</a><a href="Install.html">Install</a><a href="Your-first-song.html">Your first song</a><a href="Language.html">Language</a><a href="Sounds.html">Sounds</a><a href="Sound-effects.html">Sound effects</a><a href="Music-for-video.html" aria-current="page">Music for video</a><a href="Games-and-apps.html">Games and apps</a><a href="Recipes.html">Recipes</a><a href="The-report.html">The report</a><a href="MCP-server.html">MCP server</a><a href="JavaScript-API.html">JavaScript API</a><a href="Questions.html">Questions</a></nav></aside>
+<main>
+<h1 id="music-for-a-video">Music for a video</h1>
+<p>A video made by an agent is often silent. Here is how to score one, with the hits on the cuts.</p>
+<h2 id="1-write-down-the-cuts">1. Write down the cuts</h2>
+<p>Say the video lasts 15 seconds, the main cut is at 8 seconds and the logo lands at 14.</p>
+<h2 id="2-pick-a-bpm-that-lands-on-the-main-cut">2. Pick a bpm that lands on the main cut</h2>
+<p>In 4/4, one bar lasts 240 / bpm seconds. At 120 bpm that is 2 seconds, so 8 seconds is exactly 4 bars.</p>
+<table><thead><tr><th>Main cut at</th><th>bpm</th><th>Bars before it</th></tr></thead><tbody><tr><td>5 s</td><td>96</td><td>2</td></tr><tr><td>6 s</td><td>120</td><td>3</td></tr><tr><td>8 s</td><td>120</td><td>4</td></tr><tr><td>10 s</td><td>96</td><td>4</td></tr><tr><td>12 s</td><td>100</td><td>5</td></tr></tbody></table>
+<h2 id="3-build-before-the-cut-open-up-after-it">3. Build before the cut, open up after it</h2>
+<div class="tune"><pre tabindex="0">bpm 120
+key E minor
+length 15
+voice spark = pluck pan=.25
+
+section build 4
+  chords Em9 Cmaj7
+  pad   hold
+  spark arp updown 16
+  kick  x...x...x...x...
+
+section drop 3 gain=2
+  chords Em9 Cmaj7 D
+  kick  x...x...x...x...
+  clap  ....x.......x...
+  hat   ..x...x...x...x.
+  bass  root x.xx..x.x.xx..x.
+  pad   hold
+  spark arp updown 16
+
+cue 8 riser gain=-4
+cue 8 impact
+cue 14 shimmer</pre><div class="bar"><button>Play</button><a class="btn" href="../">Edit this song</a><span class="msg" role="status"></span></div></div>
+<p><code>riser</code> ends exactly on its cue, so give it the time of the cut. <code>whoosh</code> and <code>swipe</code> peak on theirs. All the others start on it.</p>
+<h2 id="4-put-the-sound-under-the-picture">4. Put the sound under the picture</h2>
+<div class="copy"><pre>tunesmith music.tune -o music.wav
+ffmpeg -i video.mp4 -i music.wav -map 0:v -map 1:a -c:v copy -c:a aac -shortest final.mp4</pre><button>Copy</button></div>
+<p>If there is a voice, turn the music down. This keeps the voice at full level and the music about 15 dB lower:</p>
+<div class="copy"><pre>ffmpeg -i video.mp4 -i music.wav -filter_complex &quot;[1:a]volume=-15dB[m];[0:a][m]amix=inputs=2:duration=first:normalize=0[a]&quot; -map 0:v -map &quot;[a]&quot; -c:v copy -c:a aac final.mp4</pre><button>Copy</button></div>
+<h2 id="ask-your-agent">Ask your agent</h2>
+<blockquote><p>Here is my video. Find the cuts, then use tunesmith to write a soundtrack with a hit on each one, and put it under the video.</p></blockquote>
+</main>
+</div>
+<footer><div class="wrap"><a href="https://github.com/7h30th3r0n3/tunesmith/edit/main/wiki/Music-for-video.md">Edit this page</a><a href="Music-for-video.md">Read as Markdown</a><a href="https://github.com/7h30th3r0n3/tunesmith/issues">Report a problem</a></div></footer>
+<script type="module" src="wiki.js"></script>
+</html>

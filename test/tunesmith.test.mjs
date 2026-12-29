@@ -84,3 +84,25 @@ test('command line', () => {
     if (spawnSync('ffmpeg', ['-version']).status === 0) { const v = join(d, 'v.mp4'); run('sfx', 'success', '-o', v, '--size', '320x180'); assert.ok(existsSync(v)); }
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
+test('MCP server answers, renders and reports errors', () => {
+  const d = mkdtempSync(join(tmpdir(), 'tune-')), f = join(d, 'a.wav'), q = (id, method, params) => JSON.stringify({ jsonrpc: '2.0', id, method, params });
+  try {
+    const input = [q(1, 'initialize', { protocolVersion: '2025-06-18' }), JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }), q(2, 'tools/list'),
+      q(3, 'tools/call', { name: 'tunesmith_render', arguments: { text: 'section a 1\nkick x...', path: f } }), q(4, 'tools/call', { name: 'tunesmith_render', arguments: { text: 'section a 1\nkik x...' } }),
+      q(5, 'tools/call', { name: 'tunesmith_sfx', arguments: { name: 'pop', path: f, pitch: 3 } }), q(6, 'nope'), 'junk'].join('\n');
+    const r = spawnSync('node', [join(root, 'tunesmith.mjs'), 'mcp'], { input, encoding: 'utf8' }), m = r.stdout.trim().split('\n').map(JSON.parse);
+    assert.deepEqual(m.map(x => x.id), [1, 2, 3, 4, 5, 6, null]); assert.equal(m[1].result.tools.length, 3); assert.match(m[2].result.content[0].text, /wrote/); assert.ok(existsSync(f));
+    assert.equal(m[3].result.isError, true); assert.match(m[3].result.content[0].text, /did you mean "kick"/); assert.equal(m[4].result.isError, false); assert.equal(m[5].error.code, -32601);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+test('every song in the wiki renders, and every link leads somewhere', () => {
+  const dir = join(root, 'wiki'), pages = readdirSync(dir).filter(f => f.endsWith('.md'));
+  for (const f of pages) {
+    const md = readFileSync(join(dir, f), 'utf8').replace(/\r/g, '');
+    for (const [, song] of md.matchAll(/```tune\n([\s\S]*?)```/g)) assert.doesNotThrow(() => render(song), `${f}\n${song}`);
+    for (const [, to] of md.matchAll(/\]\(([\w-]+\.md)\)/g)) assert.ok(pages.includes(to), `${f} links to ${to}`);
+  }
+});
+test('the generated site is up to date', () => {
+  const r = spawnSync('node', [join(root, 'tools/build-site.mjs'), '--check'], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr);
+});

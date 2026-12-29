@@ -2,13 +2,13 @@
 
 **Your agent can write code. Now it can write the soundtrack.**
 
-A music and sound engine for AI agents. The agent writes a short text file, tunesmith turns it into finished audio. No samples, no audio model, no API key. One 53 KB file with no dependencies.
+A music and sound engine for AI agents. The agent writes a short text file, tunesmith turns it into finished audio. No samples, no audio model, no API key. One 56 KB file with no dependencies.
 
 ![A song playing as falling notes](docs/demo.gif)
 
 **[Hear it (MP4, sound on)](docs/demo.mp4)** · [the 38 lines of text behind it](examples/night-drive.tune)
 
-**[Write one in your browser](https://7h30th3r0n3.github.io/tunesmith/)**, nothing to install. Every song gets a link you can share.
+**[Play with it in your browser](https://7h30th3r0n3.github.io/tunesmith/)** · **[Wiki](https://7h30th3r0n3.github.io/tunesmith/wiki/)**, with a Play button on every example
 
 ## Install
 
@@ -16,11 +16,14 @@ Paste this to your agent (Claude Code, Codex, Cursor, or any other that can run 
 
 > Run `npx -y github:7h30th3r0n3/tunesmith spec`, then make me a 20 second upbeat track for my product video, with cuts at 4, 8 and 14 seconds.
 
-Or install the skill, so it knows when to use it:
+Or install it, so your agent knows when to use it:
 
-```
-npx skills add 7h30th3r0n3/tunesmith
-```
+| | |
+|---|---|
+| Any agent with skills | `npx skills add 7h30th3r0n3/tunesmith` |
+| Claude Code | `/plugin marketplace add 7h30th3r0n3/tunesmith` then `/plugin install tunesmith@tunesmith` |
+| Codex | `codex mcp add tunesmith -- npx -y github:7h30th3r0n3/tunesmith mcp` |
+| Cursor and other MCP clients | command `npx`, arguments `-y github:7h30th3r0n3/tunesmith mcp` |
 
 You need Node 20 or later. MP3 and MP4 output also need ffmpeg.
 
@@ -75,7 +78,7 @@ line 7: "kik" is not a voice or a command
 - The same text gives the same audio on the same version of Node, so music can live in git and be reviewed in a diff
 - MIDI export, to finish the song in Ableton, Logic or anything else
 
-The whole language is one page: `tunesmith spec`.
+The whole language is one page: `tunesmith spec`, or [with examples on the wiki](https://7h30th3r0n3.github.io/tunesmith/wiki/Language.html). Agents can read [llms.txt](https://7h30th3r0n3.github.io/tunesmith/llms.txt).
 
 ## Examples
 

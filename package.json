@@ -1,6 +1,6 @@
 {
   "name": "tunesmith",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A music and sound engine for AI agents. Text in, finished audio out. One file, no dependencies.",
   "type": "module",
   "bin": { "tunesmith": "tunesmith.mjs" },

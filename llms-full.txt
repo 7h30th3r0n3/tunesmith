@@ -1,0 +1,920 @@
+tunesmith 0.2.0: write a text file, get finished audio.
+
+  title Night Drive
+  bpm 96
+  key A minor            // major minor dorian phrygian lydian mixolydian
+  swing .2               // 0 to .6, optional
+  voice hook = pluck reverb=.4 gain=-10     // your own track from a built-in sound
+
+  section verse 4        // name, bars. Options: gain=-3 fade=in fade=out
+    chords Am7 Fmaj7 C G // one per bar, repeats. "Am,F" is two in one bar
+    kick  x...x...x...x...      // 16 steps = 1 bar. x hit, X loud, o soft, . rest
+    hat   ..x...x...x...x.      // patterns repeat to fill the section
+    bass  root x..x..x...x.x...
+    keys  hold
+    hook  A4:1 C5:.5 E5:1.5 -:1 | D5:2 C5:2 | -:4 | -:4
+
+  play verse chorus versex2     // order of sections, put it after them
+
+DRUMS   kick snare clap hat ohat shaker rim tom crash
+SOUNDS  bass sub pad strings keys piano organ pluck guitar lead square bell
+PARTS   hold = sustain the chords. stab x..x = short chords. arp up|down|updown|random 4|8|12|16
+        root x... = chord bass note. walk = walking bass
+NOTES   A4:1.5 = note:beats. -:1 rest. [A3 C4 E4]:2 together. A4! loud, A4? soft. | checks the bar
+CHORDS  5 6 7 9 m m6 m7 maj7 m9 maj9 add9 madd9 sus2 sus4 7sus4 dim dim7 m7b5 aug m11, and slash chords such as C/E
+VOICE   gain= dB, pan= -1..1, reverb= delay= duck= 0..1, cutoff= Hz, attack= release= seconds
+GLOBAL  beats 3 (waltz), loudness -14 (LUFS), length 15 (cut to seconds), seed 1
+CUES    cue 2.4 whoosh gain=-3 pitch=5 len=1.5 pan=-.5     // sound effect at 2.4 seconds
+        whoosh swipe riser impact click tick pop key success error coin jump laser explosion glitch shimmer. riser ends on its cue, whoosh and swipe peak on it
+
+COMMANDS
+  tunesmith song.tune -o song.wav     also .mp3 .m4a .ogg .flac .mp4 (need ffmpeg), .mid
+  tunesmith song.tune                 report only. Add --json for data
+  tunesmith song.tune --stems dir     one file per track
+  tunesmith sfx whoosh -o whoosh.wav  one sound effect. pitch=3 len=2 also work
+  tunesmith spec                      this page
+  tunesmith mcp                       run as an MCP server
+
+CRAFT   Leave space: 4 to 6 tracks. Give the melody rests and repeat a short idea with one change.
+        Change something every 4 or 8 bars. Put the hook where the bass is simple.
+        Read "check" in the report, fix it, render again.
+
+# tunesmith wiki
+
+tunesmith turns a short text file into finished audio. You can write that text by hand, but it was made for AI agents: they are good at text and they have no ears.
+
+Here is a whole song. Press Play, then change it.
+
+```tune
+title Hello
+bpm 100
+key C major
+
+section a 4
+  chords C Am F G
+  kick  x...x...x...x...
+  hat   ..x...x...x...x.
+  bass  root x..x..x...x.x...
+  keys  hold
+  pluck E5:1 G5:.5 E5:.5 C5:2 | -:4 | A5:1 G5:.5 F5:.5 C5:2 | D5:4
+```
+
+## Start here
+
+- [Install](Install.md): one line, for any agent
+- [Your first song](Your-first-song.md): from a drum beat to a full track, in five steps
+- [Language](Language.md): every command, on one page
+
+## Do something with it
+
+- [Music for a video](Music-for-video.md): put hits on your cuts
+- [Sounds for a game or an app](Games-and-apps.md): loops, pickups, clicks
+- [Recipes](Recipes.md): lofi, techno, 8-bit, waltz and more, ready to copy
+
+## Go deeper
+
+- [Sounds](Sounds.md) and [sound effects](Sound-effects.md): all of them, with a Play button
+- [The report](The-report.md): how an agent fixes a mix it cannot hear
+- [MCP server](MCP-server.md) and [JavaScript API](JavaScript-API.md)
+- [Questions](Questions.md)
+
+
+# Install
+
+You need Node 20 or later. MP3, M4A, OGG, FLAC and MP4 also need ffmpeg. WAV and MIDI need nothing else.
+
+## Any agent that runs commands
+
+Paste this into the chat:
+
+> Run `npx -y github:7h30th3r0n3/tunesmith spec`, then write me a 20 second upbeat track and save it as music.wav.
+
+There is nothing else to set up. The `spec` command prints the whole language, about one page.
+
+## As a skill
+
+The skill tells your agent when to use tunesmith, so you can ask for "music for this video" without naming it.
+
+```
+npx skills add 7h30th3r0n3/tunesmith
+```
+
+## Claude Code
+
+As a plugin, with the skill and the MCP server together:
+
+```
+/plugin marketplace add 7h30th3r0n3/tunesmith
+/plugin install tunesmith@tunesmith
+```
+
+Or the MCP server alone:
+
+```
+claude mcp add tunesmith -- npx -y github:7h30th3r0n3/tunesmith mcp
+```
+
+## Codex
+
+```
+codex mcp add tunesmith -- npx -y github:7h30th3r0n3/tunesmith mcp
+```
+
+## Cursor, Claude Desktop and other MCP clients
+
+Add this to the client's MCP settings:
+
+```json
+{
+  "mcpServers": {
+    "tunesmith": {
+      "command": "npx",
+      "args": ["-y", "github:7h30th3r0n3/tunesmith", "mcp"]
+    }
+  }
+}
+```
+
+## Without npm
+
+The engine is one file. Download [tunesmith.mjs](https://raw.githubusercontent.com/7h30th3r0n3/tunesmith/main/tunesmith.mjs) and run it:
+
+```
+node tunesmith.mjs song.tune -o song.wav
+```
+
+## Without installing anything
+
+Use the [playground](https://7h30th3r0n3.github.io/tunesmith/#play). It runs in your browser, and nothing you write is sent to a server.
+
+
+# Your first song
+
+Five steps. Each block is a complete song: press Play at every step to hear what changed.
+
+## 1. A beat
+
+Sixteen characters are one bar. `x` is a hit, `.` is silence. Patterns repeat until the section ends.
+
+```tune
+bpm 96
+section a 4
+  kick  x.....x.x.......
+  snare ....x.......x...
+  hat   x.x.x.x.x.x.x.x.
+```
+
+## 2. Chords
+
+`chords` gives one chord per bar. It makes no sound alone: other parts follow it. `keys hold` sustains them, and `bass root` plays the lowest note in a rhythm.
+
+```tune
+bpm 96
+key A minor
+section a 4
+  chords Am7 Fmaj7 C G
+  kick  x.....x.x.......
+  snare ....x.......x...
+  hat   x.x.x.x.x.x.x.x.
+  bass  root x..x..x...x.x...
+  keys  hold
+```
+
+## 3. A melody
+
+`E5:1.5` is the note E5 for one and a half beats. `-` is a rest. `|` marks a bar, and tunesmith tells you if the bar is too short or too long.
+
+```tune
+bpm 96
+key A minor
+section a 4
+  chords Am7 Fmaj7 C G
+  kick  x.....x.x.......
+  snare ....x.......x...
+  hat   x.x.x.x.x.x.x.x.
+  bass  root x..x..x...x.x...
+  keys  hold
+  lead  -:2 E5:.5 D5:.5 C5:1 | A4:3 -:1 | -:2 E5:.5 D5:.5 C5:1 | D5:3 -:1
+```
+
+The melody says one short thing, waits, then says it again with another ending. That does more than twice as many notes would.
+
+## 4. Two sections
+
+A song that never changes gets boring after eight bars. Give it a second part and put them in order with `play`.
+
+```tune
+bpm 96
+key A minor
+section verse 4
+  chords Am7 Fmaj7 C G
+  kick  x.....x.x.......
+  snare ....x.......x...
+  hat   x.x.x.x.x.x.x.x.
+  bass  root x..x..x...x.x...
+  keys  hold
+  lead  -:2 E5:.5 D5:.5 C5:1 | A4:3 -:1 | -:2 E5:.5 D5:.5 C5:1 | D5:3 -:1
+section chorus 4 gain=1
+  chords F G Am C/E
+  kick  x...x...x...x...
+  clap  ....x.......x...
+  ohat  ..x...x...x...x.
+  bass  root x.xx..x.x.xx..x.
+  pad   hold
+  lead  A5:1.5 G5:.5 E5:2 | D5:1.5 E5:.5 G5:2 | C5:1.5 D5:.5 E5:2 | G5:4
+play verse chorus
+```
+
+## 5. Your own voices
+
+`voice` makes a new track from a built-in sound, with its own settings.
+
+```tune
+bpm 96
+key A minor
+swing .2
+voice glass = pluck pan=.4 gain=-9 delay=.4
+voice warm = pad cutoff=1400
+section a 4
+  chords Am9 Fmaj7 C G
+  kick  x.....x.x.......
+  rim   ....x.......x...
+  shaker xoxoxoxoxoxoxoxo
+  bass  root x..x..x...x.x...
+  warm  hold
+  glass arp updown 16
+```
+
+Next: [the full language](Language.md), or [recipes](Recipes.md) to start from.
+
+
+# Language
+
+A `.tune` file has settings, then sections, then `play`. One command per line. `//` starts a comment. Spaces at the start of a line are optional.
+
+## Settings
+
+| Line | Meaning | Default |
+|---|---|---|
+| `title Night Drive` | name of the song | untitled |
+| `bpm 96` | speed, 30 to 240 | 100 |
+| `key A minor` | major, minor, dorian, phrygian, lydian or mixolydian | C major |
+| `beats 3` | beats in a bar, 2 to 7 | 4 |
+| `swing .2` | delays every second sixteenth, 0 to .6 | 0 |
+| `length 15` | cut the audio to this many seconds | the song, plus its tail |
+| `loudness -16` | target in LUFS, -30 to -8 | -14 |
+| `seed 2` | another random variation of the same song | 1 |
+
+`key` does not force notes into the scale. It is used by the [report](The-report.md) to point out notes that may be mistakes.
+
+## Sections and order
+
+```
+section verse 8 gain=-2 fade=in
+play intro verse chorus versex2
+```
+
+A section has a name and a number of bars. `gain` is in dB. `fade` is `in` or `out`. In `play`, `versex2` plays the section twice. Put `play` after the sections. Without it, they play in the order you wrote them.
+
+## Drums
+
+```
+kick  X...x...x...x...
+snare ....x..o....x...
+```
+
+One character is a sixteenth note: `x` hit, `X` loud, `o` soft, `.` rest. Spaces and `|` inside a pattern are ignored. A pattern can be any length and repeats to fill the section.
+
+## Chords
+
+```
+chords Am7 Fmaj7 C,G E7
+```
+
+One chord per bar. A comma splits a bar: `C,G` is half a bar each. The list repeats if the section is longer.
+
+Endings: `m 5 6 m6 7 m7 maj7 9 m9 maj9 add9 madd9 sus2 sus4 7sus4 dim dim7 m7b5 aug m11`. A slash sets the bass note: `C/E`.
+
+## Parts that follow the chords
+
+| Part | What it plays |
+|---|---|
+| `keys hold` | the whole chord, sustained |
+| `keys stab ..x...x.` | short chords in a rhythm |
+| `pluck arp up 16` | one note at a time: `up`, `down`, `updown` or `random`, then `4`, `8`, `12` (triplets) or `16` |
+| `bass root x..x..x.` | the bass note of the chord, in a rhythm |
+| `bass walk` | a walking bass, one note per beat |
+
+Chords are voiced for you, with small moves from one to the next.
+
+## Notes
+
+```
+lead A4:1.5 C5:.5 -:2 | [A4 C5 E5]:2 G5!:1 E5?:1
+```
+
+A note is a letter, an optional `#` or `b`, an octave, then a colon and its length in beats. Without a length it lasts one beat. `-` is a rest. Brackets play notes together. `!` is loud and `?` is soft. `|` checks that the bar is full.
+
+## Voices
+
+```
+voice hook = lead cutoff=2000 gain=-12 pan=.3
+voice kick gain=-6
+```
+
+The first line makes a new track called `hook`. The second changes a built-in one.
+
+| Setting | Range | |
+|---|---|---|
+| `gain` | -60 to 12 dB | volume |
+| `pan` | -1 to 1 | left to right |
+| `reverb`, `delay` | 0 to 1 | how much is sent to each effect |
+| `duck` | 0 to 1 | how much it dips when the kick hits |
+| `cutoff` | 80 to 18000 Hz | lower is darker |
+| `attack`, `release` | seconds | how fast it starts and fades |
+| `center` | 24 to 96 | the middle note for chords, 60 is C4 |
+
+`cutoff`, `attack` and `release` act on the sounds that use them. See [Sounds](Sounds.md).
+
+## Cues
+
+```
+cue 2.4 whoosh gain=-3 pitch=5 len=1.5 pan=-.5
+```
+
+A [sound effect](Sound-effects.md) at an exact time in seconds. Cues do not follow the bpm, so they fit a video.
+
+## Commands
+
+```
+tunesmith song.tune                  report only
+tunesmith song.tune -o song.wav      also .mp3 .m4a .ogg .flac .mp4 .mid
+tunesmith song.tune --stems out/     one WAV per track
+tunesmith song.tune --json           the report as data
+tunesmith song.tune -o v.mp4 --size 1080x1920
+tunesmith sfx pop -o pop.wav pitch=3
+tunesmith spec                       the language on one page
+tunesmith mcp                        run as an MCP server
+```
+
+Use `-` in place of the file name to read the song from standard input.
+
+
+# Sounds
+
+21 sounds, all made by calculation. There are no recordings inside, so there is nothing to license.
+
+## Drums
+
+```tune
+bpm 100
+section kick 1
+  kick x...x...x...x...
+section snare 1
+  snare x...x...x...x...
+section clap 1
+  clap x...x...x...x...
+section hats 1
+  hat x.x.x.x.x.x.x...
+  ohat ..............x.
+section shaker 1
+  shaker xoxoxoxoxoxoxoxo
+section rim 1
+  rim x...x...x...x...
+section tom 1
+  tom x...x...x...x...
+section crash 1
+  crash x...............
+```
+
+That is `kick`, `snare`, `clap`, `hat` with `ohat`, `shaker`, `rim`, `tom` and `crash`, in that order.
+
+## Low
+
+`bass` is a filtered saw with body. `sub` is a pure low tone: you feel it on headphones, and a phone hardly plays it.
+
+```tune
+bpm 100
+section a 2
+  chords Am F
+  bass root x..x..x...x.x...
+section b 2
+  chords Am F
+  sub root x.....x...x.....
+```
+
+## Keys
+
+`keys` is an electric piano. `piano` is an acoustic one. `organ` holds as long as you want.
+
+```tune
+bpm 90
+section a 2
+  chords Dm9 G7
+  keys hold
+section b 2
+  piano D5:1 F5:1 A5:2 | G5:1 F5:1 D5:2
+section c 2
+  chords Dm7 G7
+  organ hold
+```
+
+## Strings you pick, and pads
+
+`guitar` is a nylon string. `pluck` is brighter and shorter. `pad` is wide and slow. `strings` moves faster than a pad.
+
+```tune
+bpm 90
+section a 2
+  chords Am G
+  guitar arp updown 8
+section b 2
+  chords Am G
+  pluck arp up 16
+section c 2
+  chords Am G
+  pad hold
+section d 2
+  chords Am G
+  strings hold
+```
+
+## Melody
+
+`lead` is a warm synth. `square` is the 8-bit one. `bell` rings.
+
+```tune
+bpm 110
+section a 2
+  lead A4:1 C5:1 E5:2 | D5:1 C5:1 A4:2
+section b 2
+  square A4:1 C5:1 E5:2 | D5:1 C5:1 A4:2
+section c 2
+  bell A5:1 C6:1 E6:2 | D6:1 C6:1 A5:2
+```
+
+## Shape them
+
+Any sound can become several voices. Here is the same `lead`, dark and then bright.
+
+```tune
+bpm 110
+voice dark = lead cutoff=900 attack=.08
+voice bright = lead cutoff=9000 delay=.4
+section a 2
+  dark A4:1 C5:1 E5:2 | D5:1 C5:1 A4:2
+section b 2
+  bright A4:1 C5:1 E5:2 | D5:1 C5:1 A4:2
+```
+
+`cutoff` works on `bass`, `pad`, `strings`, `pluck`, `guitar`, `lead` and `square`. `attack` works on `pad`, `strings` and `lead`.
+
+
+# Sound effects
+
+16 effects for video, games and apps. Use them in a song with `cue`, or save one to a file.
+
+```
+tunesmith sfx whoosh -o whoosh.wav
+tunesmith sfx coin -o coin.wav pitch=3 len=2
+```
+
+## For video
+
+| Name | What it is | Seconds |
+|---|---|---|
+| `whoosh` | air passing, for transitions | 0.7 |
+| `swipe` | short whoosh, for small moves | 0.22 |
+| `riser` | tension up, ends on the hit | 2 |
+| `impact` | big low hit, for a logo or a title | 1.8 |
+| `shimmer` | sparkle, for a reveal | 1.6 |
+| `glitch` | digital stutter | 0.35 |
+
+All of them, in that order:
+
+```tune
+cue 0.35 whoosh
+cue 1.21 swipe
+cue 3.72 riser
+cue 4.12 impact
+cue 6.32 shimmer
+cue 8.32 glitch
+```
+
+## For apps
+
+| Name | What it is | Seconds |
+|---|---|---|
+| `click` | button or mouse click | 0.04 |
+| `tick` | softer click, for counters and lists | 0.05 |
+| `pop` | something appears | 0.12 |
+| `key` | one keyboard key | 0.07 |
+| `success` | two rising notes | 0.9 |
+| `error` | two low buzzes | 0.4 |
+
+All of them, in that order:
+
+```tune
+cue 0 click
+cue 0.44 tick
+cue 0.89 pop
+cue 1.41 key
+cue 1.88 success
+cue 3.18 error
+```
+
+## For games
+
+| Name | What it is | Seconds |
+|---|---|---|
+| `coin` | game pickup | 0.5 |
+| `jump` | game jump | 0.22 |
+| `laser` | game shot | 0.3 |
+| `explosion` | noise blast | 1.4 |
+
+All of them, in that order:
+
+```tune
+cue 0 coin
+cue 0.9 jump
+cue 1.52 laser
+cue 2.22 explosion
+```
+
+## Settings
+
+| Setting | Range | |
+|---|---|---|
+| `gain` | -40 to 12 dB | volume |
+| `pitch` | -36 to 36 | semitones |
+| `len` | .2 to 6 | 2 is twice as long |
+| `pan` | -1 to 1 | left to right |
+
+A `riser` ends on its cue. A `whoosh` and a `swipe` peak on it. All the others start on it.
+
+
+# Music for a video
+
+A video made by an agent is often silent. Here is how to score one, with the hits on the cuts.
+
+## 1. Write down the cuts
+
+Say the video lasts 15 seconds, the main cut is at 8 seconds and the logo lands at 14.
+
+## 2. Pick a bpm that lands on the main cut
+
+In 4/4, one bar lasts 240 / bpm seconds. At 120 bpm that is 2 seconds, so 8 seconds is exactly 4 bars.
+
+| Main cut at | bpm | Bars before it |
+|---|---|---|
+| 5 s | 96 | 2 |
+| 6 s | 120 | 3 |
+| 8 s | 120 | 4 |
+| 10 s | 96 | 4 |
+| 12 s | 100 | 5 |
+
+## 3. Build before the cut, open up after it
+
+```tune
+bpm 120
+key E minor
+length 15
+voice spark = pluck pan=.25
+
+section build 4
+  chords Em9 Cmaj7
+  pad   hold
+  spark arp updown 16
+  kick  x...x...x...x...
+
+section drop 3 gain=2
+  chords Em9 Cmaj7 D
+  kick  x...x...x...x...
+  clap  ....x.......x...
+  hat   ..x...x...x...x.
+  bass  root x.xx..x.x.xx..x.
+  pad   hold
+  spark arp updown 16
+
+cue 8 riser gain=-4
+cue 8 impact
+cue 14 shimmer
+```
+
+`riser` ends exactly on its cue, so give it the time of the cut. `whoosh` and `swipe` peak on theirs. All the others start on it.
+
+## 4. Put the sound under the picture
+
+```
+tunesmith music.tune -o music.wav
+ffmpeg -i video.mp4 -i music.wav -map 0:v -map 1:a -c:v copy -c:a aac -shortest final.mp4
+```
+
+If there is a voice, turn the music down. This keeps the voice at full level and the music about 15 dB lower:
+
+```
+ffmpeg -i video.mp4 -i music.wav -filter_complex "[1:a]volume=-15dB[m];[0:a][m]amix=inputs=2:duration=first:normalize=0[a]" -map 0:v -map "[a]" -c:v copy -c:a aac final.mp4
+```
+
+## Ask your agent
+
+> Here is my video. Find the cuts, then use tunesmith to write a soundtrack with a hit on each one, and put it under the video.
+
+
+# Sounds for a game or an app
+
+## Sound effects
+
+Each one is a small file you can ship. `pitch` is in semitones and `len` stretches it.
+
+```
+tunesmith sfx coin -o coin.wav
+tunesmith sfx jump -o jump.wav pitch=4
+tunesmith sfx explosion -o boom.wav pitch=-6 len=1.5
+```
+
+Make three versions of a sound that plays often, one semitone apart, and pick one at random. It stops sounding like a machine.
+
+## Music that loops
+
+By default a song keeps a tail for the reverb. For a loop, set `length` to the exact length of the music: bars × beats × 60 / bpm. Four bars at 150 bpm last 6.4 seconds.
+
+```tune
+title Loop
+bpm 150
+key C major
+length 6.4
+section a 4
+  chords C G/B Am F
+  kick   x...x...x...x...
+  snare  ....x.......x...
+  bass   root x.x.x.x.x.x.x.x.
+  square E5:.5 G5:.5 C6:1 B5:.5 G5:.5 E5:1 | D5:.5 G5:.5 B5:1 A5:.5 G5:.5 D5:1 | C5:.5 E5:.5 A5:1 G5:.5 E5:.5 C5:1 | F5:1 A5:1 G5:2
+```
+
+The last 20 milliseconds fade out so the end does not click. On a loop with a pad or a long reverb you may hear that small dip. Loops with drums hide it.
+
+## Layers
+
+Render the same song with `--stems out/` to get one file per track. Start them together in your engine, then bring the drums in when a fight starts.
+
+## In the browser, without audio files
+
+The engine is a JavaScript module, so a web game can make its sounds at load time. See [JavaScript API](JavaScript-API.md).
+
+
+# Recipes
+
+Complete songs to copy, play and change. More of them are in [examples](https://github.com/7h30th3r0n3/tunesmith/tree/main/examples).
+
+## Lofi
+
+Slow, with swing, seventh and ninth chords, and soft drums.
+
+```tune
+bpm 76
+swing .3
+key D dorian
+section a 4
+  chords Dm9 G9 Cmaj9 Am7
+  kick   x.....o...x.....
+  snare  ....x.......x..o
+  hat    x.x.x.x.x.x.x.x.
+  bass   root x.....x...x.....
+  keys   hold
+  guitar -:1 F4:.5 A4:.5 B4:1 A4:1 | G4:3 E4:1 | -:1 F4:.5 A4:.5 D5:1 B4:1 | C5:4
+```
+
+## Techno
+
+Around 130 bpm, a kick on every beat, one chord and small changes.
+
+```tune
+bpm 130
+key F minor
+voice acid = bass cutoff=2600 center=48 gain=-13 delay=.15
+voice chord = strings attack=.005 release=.15 delay=.35 gain=-15
+section a 8
+  chords Fm9
+  kick   X...X...X...X...
+  clap   ....x.......x...
+  hat    ..x...x...x...x.
+  shaker xoxoxoxoxoxoxoxo
+  sub    root ..x...x...x...x.
+  acid   F2:.25 F3:.25 -:.25 F2:.25 Ab2:.25 -:.25 F2:.25 C3:.25 -:.25 F2:.25 Eb3:.25 -:.25 F2:.25 Ab2:.25 C3:.25 Eb2:.25
+  chord  stab ...x..x.........
+```
+
+## 8-bit
+
+`square` for the melody, and a fast arpeggio in place of chords.
+
+```tune
+bpm 150
+key C major
+voice echo = square gain=-24 pan=.4
+section a 4
+  chords C G/B Am F
+  kick   x...x...x...x...
+  snare  ....x.......x.x.
+  bass   root x.x.x.x.x.x.x.x.
+  echo   arp up 16
+  square E5:.5 G5:.5 C6:1 B5:.5 G5:.5 E5:1 | D5:.5 G5:.5 B5:1 A5:.5 G5:.5 D5:1 | C5:.5 E5:.5 A5:1 G5:.5 E5:.5 C5:1 | F5:1 A5:1 G5:2
+```
+
+## Drum and bass
+
+Fast drums over slow chords.
+
+```tune
+bpm 172
+key E minor
+section a 8
+  chords Em9 Em9 Cmaj7 Cmaj7 G G D D
+  kick   x.........x.....
+  snare  ....x.......x...
+  hat    x.xxx.x.x.xxx.x.
+  sub    root x.......x.x.....
+  pad    hold
+  pluck  B5:3 G5:1 | F#5:4 | E5:3 G5:1 | B5:4
+```
+
+## Waltz
+
+Three beats in a bar, so a bar is 12 characters.
+
+```tune
+bpm 104
+beats 3
+key G major
+voice left = piano center=48 pan=-.2 gain=-14
+section a 8
+  chords G Em C D G Bm C D
+  left   arp up 4
+  piano  D5:2 B4:1 | G4:2 A4:1 | C5:1.5 B4:.5 G4:1 | A4:3 | D5:2 G5:1 | F#5:2 D5:1 | E5:1.5 D5:.5 C5:1 | A4:3
+```
+
+## Ambient
+
+No drums, long notes, a lot of reverb.
+
+```tune
+bpm 60
+key D lydian
+voice air = pad reverb=.8 cutoff=1800 attack=2 release=4
+voice drop = bell reverb=.8 delay=.5 gain=-16
+section a 4 fade=in
+  chords Dmaj9 E6
+  air  hold
+  drop A5:3 F#5:1 | -:4 | E6:2 C#6:2 | -:4
+```
+
+
+# The report
+
+An agent cannot hear what it made. So every render measures the audio and says what stands out:
+
+```
+Night Drive: 61.28s, 98 bpm, A minor
+loudness -14 LUFS, peak -1.2 dB, low/mid/high 55.4/41.9/2.7%
+sections intro@0s verse@9.8s chorus@29.39s outro@48.98s
+  pad     88 notes   -7.5 dB F3-B4
+  kick    56 notes      0 dB
+check: nothing stands out
+```
+
+- **loudness** is measured the way streaming services do it (ITU-R BS.1770). -14 LUFS is a common level online.
+- **low/mid/high** is where the energy is: under 200 Hz, between, and over 3 kHz.
+- **the dB of each track** is compared with the loudest one.
+
+## What "check" can say
+
+| It says | It means | Try |
+|---|---|---|
+| notes are outside the key | maybe a wrong note, maybe on purpose | listen, or fix the note |
+| probably inaudible | a track is 30 dB or more under the loudest | raise its `gain` |
+| energy is under 200 Hz | boomy, and silent on a phone | lower `bass`, `sub` or `kick` |
+| almost nothing under 200 Hz | thin | add `bass` |
+| sounds dull | no highs | raise `hat`, or a `cutoff` |
+| may sound harsh | too many highs | lower `hat`, or a `cutoff` |
+| the limiter is cutting | drums are too loud for the target | lower them, or `loudness -16` |
+| left and right cancel out | parts vanish on a phone speaker | use less `pan` |
+| the same section plays the whole time | it never changes | add a second section |
+
+These are measurements, not taste. A clean report means nothing is broken. It does not mean the song is good, so play it to a human.
+
+## As data
+
+`--json` prints the same report for a script. An agent can loop on it: render, read `check`, edit, render.
+
+
+# MCP server
+
+```
+npx -y github:7h30th3r0n3/tunesmith mcp
+```
+
+It speaks MCP over standard input and output, and it runs on your machine. It needs no key and makes no network call. Setup for each client is on [Install](Install.md).
+
+## Tools
+
+| Tool | Arguments | Returns |
+|---|---|---|
+| `tunesmith_spec` | none | the language on one page |
+| `tunesmith_render` | `text`, and `path` to save a file | the [report](The-report.md) |
+| `tunesmith_sfx` | `name`, `path`, optional `pitch` and `len` | the report |
+
+The ending of `path` picks the format, as on the command line. Without `path`, `tunesmith_render` only reports, which is a cheap way to check a draft.
+
+A mistake in the song comes back as a tool error with the line and the fix, so the agent can correct itself:
+
+```
+line 7: "kik" is not a voice or a command
+  fix: did you mean "kick"?
+```
+
+The server writes files where the agent asks, with your permissions, and replaces a file that already exists. Most clients ask you before each call.
+
+
+# JavaScript API
+
+The engine is one ES module with no dependencies. It works in Node 20 or later and in current browsers.
+
+## In the browser
+
+```html
+<button>Coin</button>
+<script type="module">
+  import { render, SR } from 'https://7h30th3r0n3.github.io/tunesmith/tunesmith.mjs';
+  const { L, R } = render('cue 0 coin');
+  document.querySelector('button').onclick = () => {
+    const ctx = new AudioContext(), buf = ctx.createBuffer(2, L.length, SR);
+    buf.copyToChannel(L, 0); buf.copyToChannel(R, 1);
+    const src = new AudioBufferSourceNode(ctx, { buffer: buf });
+    src.connect(ctx.destination); src.start();
+  };
+</script>
+```
+
+For a real project, copy `tunesmith.mjs` next to your code instead of loading it from this site. Render long songs in a worker, because a one minute song takes a few seconds of work.
+
+## In Node
+
+```js
+import { writeFileSync } from 'node:fs';
+import { render, wav, midi } from './tunesmith.mjs';
+
+const out = render('bpm 100\nsection a 4\nkick x...x...');
+writeFileSync('beat.wav', wav(out.L, out.R));
+writeFileSync('beat.mid', midi(out.song, out.sch));
+console.log(out.report.check);
+```
+
+## What you get
+
+| Export | |
+|---|---|
+| `render(text, { stems })` | `{ L, R, dur, report, song, sch, stems }`. `L` and `R` are `Float32Array` |
+| `wav(L, R)` | a 16-bit stereo WAV as `Uint8Array` |
+| `midi(song, sch)` | a MIDI file as `Uint8Array` |
+| `parse(text)` | the song as data, without making sound |
+| `formatReport(report)` | the report as text |
+| `SR` | the sample rate, 48000 |
+| `SPEC` | the language on one page |
+| `VOICES`, `SFX` | the built-in sounds |
+| `TuneError` | thrown on a mistake in the text, with `line` and `fix` |
+
+
+# Questions
+
+## Is it an AI model?
+
+No. It is a synthesizer that reads text. Your agent does the composing. The engine calculates the sound, and the same text gives the same audio on the same version of Node.
+
+## Why not use a music model?
+
+Use one if you want vocals or a finished pop song. Use tunesmith when you want to change one note and keep the rest, hit an exact time, keep the music in git, work offline, or have a sound in a second or two.
+
+## Who owns the music?
+
+You do. The code is MIT and there are no samples inside. If your agent copies a known melody, that melody still belongs to its author, so ask for original ones.
+
+## Can it sing? Can it sound like a real orchestra?
+
+No, and no. Export MIDI with `-o song.mid` and open it in a music program with better instruments.
+
+## Can I use my own samples?
+
+Not today. If you need it, [say so](https://github.com/7h30th3r0n3/tunesmith/issues).
+
+## My agent writes boring music. What helps?
+
+Tell it a mood, a tempo and a use, not only a genre: "calm, 80 bpm, under a voice-over". Ask for a melody with rests, and for a second section. Then tell it what you hear: "the bass is too busy".
+
+## Does the website send my music anywhere?
+
+No. The song is rendered in your browser. A shared link holds the song in the part after `#`, which browsers do not send to the server.
+
+## How is a new sound added?
+
+It is a few lines in `synthNote` or `SFX`, in [tunesmith.mjs](https://github.com/7h30th3r0n3/tunesmith/blob/main/tunesmith.mjs). Open a pull request with a short song that uses it.

@@ -1,0 +1,6 @@
+{
+  "name": "tunesmith",
+  "description": "Music and sound effects for AI agents",
+  "owner": { "name": "7h30th3r0n3" },
+  "plugins": [{ "name": "tunesmith", "source": "./", "description": "Compose music and sound effects as text and render them to WAV, MP3, MIDI or video." }]
+}
