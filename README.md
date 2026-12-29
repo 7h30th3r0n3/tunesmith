@@ -8,6 +8,8 @@ A music and sound engine for AI agents. The agent writes a short text file, tune
 
 **[Hear it (MP4, sound on)](docs/demo.mp4)** · [the 38 lines of text behind it](examples/night-drive.tune)
 
+**[Write one in your browser](https://7h30th3r0n3.github.io/tunesmith/)**, nothing to install. Every song gets a link you can share.
+
 ## Install
 
 Paste this to your agent (Claude Code, Codex, Cursor, or any other that can run commands):

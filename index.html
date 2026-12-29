@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>tunesmith: music as text</title>
+<meta name="description" content="Write a few lines of text, hear a finished song. A music engine for AI agents, running in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath fill=%27%23ff6b4a%27 d=%27M1 9h5v3H1zM6 5h5v3H6zM11 2h4v3h-4z%27/%3E%3C/svg%3E">
+<style>
+:root{--bg:#111118;--panel:#1a1a24;--line:#2e2e3d;--ink:#f1eee6;--dim:#a3a0ad;--hot:#ff6b4a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header,main,footer{max-width:1240px;margin:auto;padding:16px 20px}
+header{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline}
+h1{font-size:1.35rem;margin:0}header p{margin:0;color:var(--dim);flex:1 1 300px}
+a{color:var(--ink)}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;padding-top:0}
+textarea,pre{font:14px/1.55 ui-monospace,Menlo,Consolas,monospace}
+textarea{width:100%;height:560px;resize:vertical;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:14px;white-space:pre;overflow:auto;tab-size:2}
+canvas{width:100%;height:380px;display:block;border:1px solid var(--line);border-radius:6px;cursor:pointer}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 14px;min-height:42px;cursor:pointer}
+button:hover:not(:disabled),select:hover{border-color:var(--dim)}
+#play{background:var(--hot);border-color:var(--hot);color:#1a0a05;font-weight:650;min-width:104px}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+pre{margin:10px 0 0;white-space:pre-wrap;color:var(--dim);min-height:150px}pre.bad{color:#ffb09e}
+footer{color:var(--dim)}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}main>section:last-child{order:-1}canvas{height:240px}textarea{height:420px}}
+</style>
+<header><h1>tunesmith</h1><p>Music as text. Change a line, press Play. Everything runs in your browser.</p><a href="https://github.com/7h30th3r0n3/tunesmith">Source on GitHub</a></header>
+<main>
+<section>
+<div class="bar"><label for="song" hidden>Example</label><select id="song"><option value="">Your song</option></select><button id="share">Copy link to this song</button></div>
+<textarea id="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Song text"></textarea>
+</section>
+<section>
+<div class="bar"><button id="play">Play</button><button id="wav" disabled>Save WAV</button><button id="mid" disabled>Save MIDI</button></div>
+<canvas id="roll" aria-label="Notes of the song. Click to jump"></canvas>
+<pre id="out" role="status"></pre>
+</section>
+</main>
+<footer>Your AI agent can write these too. Tell it: <code>Run npx -y github:7h30th3r0n3/tunesmith spec, then write me a song.</code></footer>
+<audio id="audio"></audio>
+<script type="module">
+import { formatReport } from './tunesmith.mjs';
+const $ = id => document.getElementById(id), text = $('text'), audio = $('audio'), out = $('out'), cv = $('roll'), g = cv.getContext('2d');
+const SONGS = ['night-drive', 'rainy-desk', 'pocket-quest', 'paper-boats', 'warehouse', 'launch-video', 'coffee-launch'];
+const COL = ['#ff6b4a', '#ffc43d', '#4ac9a3', '#599dff', '#c478ff', '#ff82b2', '#96d65a', '#78d8e8'];
+for (const s of SONGS) $('song').add(new Option(s.replace('-', ' '), s));
+let made = null, job = 0, waiting = null, worker = null;
+const say = (s, bad) => { out.textContent = s; out.className = bad ? 'bad' : ''; };
+function build() { // one render at a time; a newer one cancels the old
+  worker?.terminate(); waiting?.(false);
+  worker = new Worker('./worker.mjs', { type: 'module' }); const id = ++job, src = text.value;
+  $('play').disabled = true; $('play').textContent = 'Rendering'; say('Rendering. A one minute song takes a few seconds.');
+  return new Promise(done => {
+    waiting = done;
+    const end = ok => { if (id !== job) return; $('play').disabled = false; $('play').textContent = 'Play'; waiting = null; done(ok); };
+    worker.onerror = () => { say('This browser could not start the engine. Try a recent Firefox, Chrome or Safari.', true); end(false); };
+    worker.onmessage = ({ data }) => {
+      if (data.error) { say(data.error, true); if (data.line) { const l = src.split('\n'), a = l.slice(0, data.line - 1).join('\n').length + (data.line > 1 ? 1 : 0); text.focus(); text.setSelectionRange(a, a + (l[data.line - 1] || '').length); } return end(false); }
+      if (made) URL.revokeObjectURL(made.url);
+      made = { ...data, src, url: URL.createObjectURL(new Blob([data.audio], { type: 'audio/wav' })) };
+      audio.src = made.url; $('wav').disabled = $('mid').disabled = false; say(formatReport(data.report)); end(true);
+    };
+    worker.postMessage({ id, text: src });
+  });
+}
+async function play() {
+  if (!audio.paused) return audio.pause();
+  if (!made || made.src !== text.value) if (!await build()) return;
+  try { await audio.play(); } catch { say('Ready. Press Play once more to hear it.'); }
+}
+$('play').onclick = play;
+audio.onplay = () => { $('play').textContent = 'Pause'; }; audio.onpause = () => { $('play').textContent = 'Play'; };
+const save = (url, ext) => { const a = document.createElement('a'); a.href = url; a.download = (made.report.title.replace(/[^\w -]/g, '').trim() || 'song') + ext; a.click(); };
+$('wav').onclick = () => save(made.url, '.wav');
+$('mid').onclick = () => { const u = URL.createObjectURL(new Blob([made.mid], { type: 'audio/midi' })); save(u, '.mid'); setTimeout(() => URL.revokeObjectURL(u), 5000); };
+const pipe = async (bytes, s) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(s)).arrayBuffer());
+const pack = async s => btoa(String.fromCharCode(...await pipe(new TextEncoder().encode(s), new CompressionStream('deflate-raw')))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unpack = async s => new TextDecoder().decode(await pipe(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), new DecompressionStream('deflate-raw')));
+$('share').onclick = async () => {
+  const u = location.origin + location.pathname + '#s=' + await pack(text.value); history.replaceState(null, '', u);
+  try { await navigator.clipboard.writeText(u); $('share').textContent = 'Link copied'; } catch { $('share').textContent = 'Link is in the address bar'; }
+  setTimeout(() => { $('share').textContent = 'Copy link to this song'; }, 2500);
+};
+async function load(name) { const r = await fetch(`examples/${name}.tune`); if (!r.ok) throw new Error(); text.value = await r.text(); $('song').value = name; }
+$('song').onchange = async e => { if (!e.target.value) return; audio.pause(); try { await load(e.target.value); history.replaceState(null, '', location.pathname); play(); } catch { say('Could not load that example.', true); } };
+text.oninput = () => { $('song').value = ''; };
+text.onkeydown = e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); audio.pause(); play(); } };
+cv.onclick = e => { if (made && audio.duration) { const r = cv.getBoundingClientRect(); audio.currentTime = Math.min(audio.duration, Math.max(0, audio.currentTime + ((e.clientX - r.left) / r.width - .3) * 6)); } };
+function draw() {
+  const k = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (cv.width !== Math.round(W * k)) { cv.width = Math.round(W * k); cv.height = Math.round(H * k); }
+  g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; g.fillStyle = '#111118'; g.fillRect(0, 0, W, H);
+  if (made) {
+    const t = audio.currentTime, names = Object.keys(made.report.tracks), dr = [...new Set(made.notes.filter(n => n.drum).map(n => n.v))], pit = made.notes.filter(n => !n.drum).map(n => n.m);
+    const lo = Math.min(60, ...pit) - 2, hi = Math.max(61, ...pit) + 2, top = 12, rh = 11, dt = H - 12 - dr.length * rh, nh = (dt - top - 8) / (hi - lo), x0 = W * .3, pps = W / 6;
+    g.fillStyle = '#fff'; g.globalAlpha = .08; for (let b = Math.max(0, Math.floor((t - 2) / made.bar)); b * made.bar < t + 5; b++) g.fillRect(x0 + (b * made.bar - t) * pps, 0, 1, H);
+    for (const n of made.notes) {
+      const d = n.drum ? .07 : n.d, x = x0 + (n.t - t) * pps, w = Math.max(3, d * pps - 2); if (x > W || x + w < 0) continue;
+      const on = t >= n.t && t < n.t + Math.max(d, .12); g.fillStyle = COL[names.indexOf(n.v) % COL.length]; g.globalAlpha = on ? 1 : t > n.t ? .28 : .65;
+      g.fillRect(x, n.drum ? dt + dr.indexOf(n.v) * rh : top + (hi - n.m) * nh, w, n.drum ? rh - 2 : Math.max(3, nh - 1));
+    }
+    g.globalAlpha = .5; g.fillStyle = '#fff'; g.fillRect(x0, 0, 2, H);
+  }
+  requestAnimationFrame(draw);
+}
+draw();
+try { const m = /^#s=([\w-]+)$/.exec(location.hash); if (m) text.value = await unpack(m[1]); else await load('night-drive'); say('Press Play.'); } catch { say('That link is damaged. Pick an example instead.', true); }
+</script>
+</html>
