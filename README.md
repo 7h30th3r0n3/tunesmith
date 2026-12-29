@@ -23,7 +23,7 @@ cue 8 riser len=1
 cue 8 impact
 ```
 
-No samples, no audio model, no API key. One 75 KB JavaScript file with no dependencies. `score` needs ffmpeg.
+No audio model, no API key. One 101 KB JavaScript file with no dependencies. The piano, strings, brass and drums are real recordings from the public domain, fetched the first time you use them. `score` needs ffmpeg.
 
 Five moods to start from: `--mood upbeat`, `calm`, `dark`, `playful` or `epic`. If your cuts are soft fades, give the times yourself: `--cuts 4,8,14`. A video that already has a voice keeps it, with the music underneath.
 
@@ -89,10 +89,13 @@ line 7: "kik" is not a voice or a command
 
 ## What is inside
 
-- 21 sounds: drums, bass, piano, electric piano, guitar, strings, pads, leads, bells, organ
+- 19 recorded instruments and 11 recorded drums, public domain: grand and upright piano, string sections, solo violin, double bass, harp, horns, trumpet, trombone, flute, clarinet, oboe, tenor sax, vibraphone, marimba
+- 22 synthesized sounds that need nothing fetched: drums, an 808 that slides, bass, pads, leads, plucks, bells, organ
+- It plays like people do, with settings taken from published measurements: phrases that swell, accents, measured swing, a final ritard. [The sources](https://7h30th3r0n3.github.io/tunesmith/wiki/Research.html)
 - 16 sound effects for video, apps and games. A riser ends on its cue, a whoosh peaks on it
 - Chords voiced for you, with small moves from one to the next. Arpeggios, walking bass, swing
 - `loop on` for game music that repeats without a gap
+- Rooms from a small studio to a church, a mix compressor, vinyl noise, hat rolls, filter sweeps
 - Reverb, delay, ducking under the kick, loudness set to -14 LUFS and a limiter
 - The same text gives the same audio on the same version of Node, so music can live in git and be reviewed in a diff
 - MIDI export, to finish the song in Ableton, Logic or anything else
@@ -109,6 +112,7 @@ The whole language is one page: `tunesmith spec`, or [with examples on the wiki]
 | [Music for a video](wiki/Music-for-video.md) | hits on the cuts |
 | [Games and apps](wiki/Games-and-apps.md) | loops, pickups, clicks |
 | [Recipes](wiki/Recipes.md) | whole songs to copy |
+| [Research](wiki/Research.md) | where every setting comes from, with sources |
 | [The report](wiki/The-report.md) | what each line means and how to fix it |
 | [MCP server](wiki/MCP-server.md) and [JavaScript API](wiki/JavaScript-API.md) | for tools and code |
 
@@ -118,6 +122,9 @@ All of it is also [on the site](https://7h30th3r0n3.github.io/tunesmith/wiki/), 
 
 | Song | |
 |---|---|
+| [first-light](examples/first-light.tune) | film score: recorded strings, horns, harp and grand piano |
+| [corner-cafe](examples/corner-cafe.tune) | jazz band: upright piano, double bass, tenor sax, vibraphone |
+| [late-bus](examples/late-bus.tune) | trap: sliding 808, hat rolls, FM piano, vinyl |
 | [night-drive](examples/night-drive.tune) | synthwave, 1 minute |
 | [rainy-desk](examples/rainy-desk.tune) | lofi with a nylon guitar |
 | [pocket-quest](examples/pocket-quest.tune) | 8-bit game loop |
@@ -128,7 +135,7 @@ All of it is also [on the site](https://7h30th3r0n3.github.io/tunesmith/wiki/), 
 
 ## What it is not
 
-It does not sing, and it will not fool anyone into hearing a real orchestra. If you want a finished pop song with vocals, use an audio model. Use this when you want music you can edit, a clean license, exact timing, or a sound in two seconds.
+It does not sing. The recorded instruments have two to four loudness levels each, so an exposed solo violin will not fool a violinist. If you want a finished pop song with vocals, use an audio model. Use this when you want music you can edit, a clean license, exact timing, or a sound in two seconds.
 
 The music you make with it is yours. The code is MIT.
 

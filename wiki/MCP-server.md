@@ -4,7 +4,7 @@
 npx -y github:7h30th3r0n3/tunesmith mcp
 ```
 
-It speaks MCP over standard input and output, and it runs on your machine. It needs no key and makes no network call. Setup for each client is on [Install](Install.md).
+It speaks MCP over standard input and output, and it runs on your machine. It needs no key. The only network call it ever makes is to fetch a recorded instrument from this project's GitHub repository, the first time a song uses one. Setup for each client is on [Install](Install.md).
 
 ## Tools
 

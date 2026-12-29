@@ -16,4 +16,8 @@ jobs:
           node-version: ${{ matrix.node }}
       - if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/tunesmith
+          key: instruments-${{ hashFiles('tools/build-instruments.py') }}
       - run: node --test

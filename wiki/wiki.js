@@ -8,7 +8,7 @@ for (const box of document.querySelectorAll('.tune')) {
   play.onclick = async () => {
     if (now === play) { const busy = play.textContent !== 'Stop'; if (!busy) stop(); return; }
     stop(); now = play; play.textContent = 'Rendering'; msg.textContent = '';
-    const r = await make(text); if (now !== play) return;
+    const r = await make(text, m => { msg.textContent = m; }); if (now !== play) return; msg.textContent = '';
     if (r.error) { msg.textContent = r.error; return stop(); }
     if (url) URL.revokeObjectURL(url);
     audio.src = url = URL.createObjectURL(new Blob([r.audio], { type: 'audio/wav' })); play.textContent = 'Stop';

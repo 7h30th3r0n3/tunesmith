@@ -1,7 +1,6 @@
 // Lights up the text of a song while it plays: each step, note and chord glows when it sounds.
-import { parse, schedule, VOICES } from './tunesmith.mjs';
+import { parse, schedule, DRUMS } from './tunesmith.mjs';
 export const COL = ['#ff6b4a', '#ffc43d', '#4ac9a3', '#599dff', '#c478ff', '#ff82b2', '#96d65a', '#78d8e8'];
-const DRUMS = new Set(['kick', 'snare', 'clap', 'hat', 'ohat', 'shaker', 'rim', 'tom', 'crash'].filter(k => VOICES[k]));
 export function read(text) { // everything a picture of the song needs, or an error if the text is not a song yet
   const song = parse(text), sch = schedule(song), names = Object.keys(sch.tracks), notes = [];
   names.forEach((v, i) => { for (const e of sch.tracks[v]) notes.push({ t: e.t, d: e.dur, m: e.midi, v, drum: DRUMS.has(song.voices[v].kind), src: e.src, by: e.by, c: COL[i % COL.length] }); });

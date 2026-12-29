@@ -1,6 +1,38 @@
 # Sounds
 
-21 sounds, all made by calculation. There are no recordings inside, so there is nothing to license.
+Two families. 22 sounds are made by calculation and live inside the one file. 19 instruments and 11 drums are real recordings, fetched the first time a song uses them.
+
+## Recorded instruments
+
+These are real players, recorded by Versilian Studios and given to the public domain (CC0), so the music you make with them is still yours. Each instrument is one file of 1 to 13 MB. It is downloaded once from this project's GitHub repository, checked, and kept on your machine. After that it works offline.
+
+| Family | Names |
+|---|---|
+| Pianos | `grand` (concert grand), `upright`, `fmpiano` (eighties electric piano) |
+| Strings | `violins` and `cellos` (sections), `violin` (solo), `pizz` (plucked), `upbass` (double bass), `harp` |
+| Brass | `horns`, `trumpet`, `trombone` |
+| Woodwinds | `flute`, `clarinet`, `oboe`, `sax` (tenor) |
+| Mallets | `vibes`, `marimba` |
+| Drums | `livekick` `livesnare` `livehat` `liveopen` `livecrash` `livetom` `liveclap` `tambourine` `conga` `bongo` `cajon` |
+
+Use them like any other sound. A soft note (`C4?`) plays a softly played recording, not a quieter loud one. Bowed and blown instruments play a short, separate recording for notes under a third of a second.
+
+```tune
+bpm 76
+key D major
+space hall
+section a 4
+  chords Bm G D A
+  cellos hold
+  harp arp updown 8
+  horns -:2 F#4:2 | G4:3 -:1 | -:2 A4:2 | E4:3 -:1
+```
+
+Stay inside what the real instrument can play. The report tells you when a part goes more than three semitones outside the recorded range, because stretched recordings sound fake. What they do not have: slides between notes played by the musician, and more than two or three loudness levels.
+
+## Made by calculation
+
+The rest of this page. Nothing to fetch, and they also run where there is no network.
 
 ## Drums
 

@@ -1,12 +1,12 @@
 // Renders songs in a worker, one at a time. A newer request replaces the running one.
 let worker = null, drop = null;
-export function make(text) {
+export function make(text, say = () => {}) {
   worker?.terminate(); drop?.({ cancelled: true });
   worker = new Worker(new URL('./worker.mjs', import.meta.url), { type: 'module' });
   return new Promise(done => {
     drop = done;
     worker.onerror = () => done({ error: 'This browser could not start the engine. Try a recent Firefox, Chrome or Safari.' });
-    worker.onmessage = ({ data }) => { drop = null; done(data); };
+    worker.onmessage = ({ data }) => { if (data.status) return say(data.status); drop = null; done(data); };
     worker.postMessage({ text });
   });
 }

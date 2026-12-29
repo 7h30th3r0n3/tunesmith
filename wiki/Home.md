@@ -35,4 +35,5 @@ section a 4
 - [Sounds](Sounds.md) and [sound effects](Sound-effects.md): all of them, with a Play button
 - [The report](The-report.md): how an agent fixes a mix it cannot hear
 - [MCP server](MCP-server.md) and [JavaScript API](JavaScript-API.md)
+- [Research](Research.md): where every setting comes from
 - [Questions](Questions.md)

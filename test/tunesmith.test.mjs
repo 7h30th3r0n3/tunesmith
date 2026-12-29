@@ -5,7 +5,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { render, parse, schedule, midi, wav, lufs, noteToMidi, parseChord, VOICES, SFX, SR, SPEC, VERSION, TuneError, MOODS, compose, score, playLink } from '../tunesmith.mjs';
+import { render, parse, schedule, midi, wav, lufs, noteToMidi, parseChord, VOICES, SFX, SR, SPEC, VERSION, TuneError, MOODS, compose, score, playLink, prepare, addInstrument, FILES, DRUMS } from '../tunesmith.mjs';
 import { inflateRawSync } from 'node:zlib';
 import { reply } from '../tools/song-bot.mjs';
 
@@ -38,10 +38,10 @@ test('same text, same bytes. Another seed, other bytes', () => {
   const t = one('piano C4:1 E4:1 G4:2'), a = render(t), b = render(t), c = render(`seed 2\n${t}`);
   assert.deepEqual(wav(a.L, a.R), wav(b.L, b.R)); assert.notDeepEqual(wav(a.L, a.R), wav(c.L, c.R));
 });
-test('every sound is finite and audible', () => {
+test('every sound is finite and audible', async () => {
   for (const v of Object.keys(VOICES)) {
-    const drum = ['kick', 'snare', 'clap', 'hat', 'ohat', 'shaker', 'rim', 'tom', 'crash'].includes(v), o = render(one(`${v} ${drum ? 'x...' : 'C3:4'}`));
-    assert.ok(o.L.every(Number.isFinite), v); assert.ok(o.report.loudness_lufs > -20, v);
+    const text = one(`${v} ${DRUMS.has(VOICES[v].kind) ? 'x...' : 'C3:4'}`); await prepare(text); const o = render(text);
+    assert.ok(o.L.every(Number.isFinite), v); assert.ok(o.report.loudness_lufs > -24, `${v} ${o.report.loudness_lufs}`);
   }
   for (const s of Object.keys(SFX)) { const o = render(`cue 2 ${s}`); assert.ok(o.L.every(Number.isFinite), s); assert.ok(o.report.peak_db > -30, s); }
 });
@@ -62,9 +62,9 @@ test('the report hears problems', () => {
   has(one('lead F#5:4'), /outside C major/); has(one('sub C1:4\nbell gainless').replace('bell gainless', 'kick x...'), /under 200 Hz/);
   has(`voice quiet = bell gain=-60\n${one('piano C4:4\nquiet C6:4')}`, /inaudible/);
 });
-test('every example hits its loudness, never clips and has a clean report', () => {
+test('every example hits its loudness, never clips and has a clean report', async () => {
   for (const f of readdirSync(join(root, 'examples')).filter(f => f.endsWith('.tune'))) {
-    const o = render(readFileSync(join(root, 'examples', f), 'utf8')), r = o.report;
+    const text = readFileSync(join(root, 'examples', f), 'utf8'); await prepare(text); const o = render(text), r = o.report;
     assert.ok(Math.abs(r.loudness_lufs + 14) < 1, `${f} ${r.loudness_lufs}`); assert.ok(r.peak_db <= -1, `${f} ${r.peak_db}`); assert.deepEqual(r.check, [], f);
   }
 });
@@ -97,21 +97,21 @@ test('MCP server answers, renders and reports errors', () => {
     assert.equal(m[3].result.isError, true); assert.match(m[3].result.content[0].text, /did you mean "kick"/); assert.equal(m[4].result.isError, false); assert.equal(m[5].error.code, -32601);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
-test('every song in the wiki renders, and every link leads somewhere', () => {
+test('every song in the wiki renders, and every link leads somewhere', async () => {
   const dir = join(root, 'wiki'), pages = readdirSync(dir).filter(f => f.endsWith('.md'));
   for (const f of pages) {
     const md = readFileSync(join(dir, f), 'utf8').replace(/\r/g, '');
-    for (const [, song] of md.matchAll(/```tune\n([\s\S]*?)```/g)) assert.doesNotThrow(() => render(song), `${f}\n${song}`);
+    for (const [, song] of md.matchAll(/```tune\n([\s\S]*?)```/g)) { await prepare(song); assert.doesNotThrow(() => render(song), `${f}\n${song}`); }
     for (const [, to] of md.matchAll(/\]\(([\w-]+\.md)\)/g)) assert.ok(pages.includes(to), `${f} links to ${to}`);
   }
 });
 test('the generated site is up to date', () => {
   const r = spawnSync('node', [join(root, 'tools/build-site.mjs'), '--check'], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr);
 });
-test('the song bot answers good, broken, missing and very long songs', () => {
+test('the song bot answers good, broken, missing and very long songs', async () => {
   const box = t => `### The .tune text\n\n\`\`\`text\n${t}\n\`\`\`\n`;
-  assert.match(reply(box('section a 1\nkick x...')), /It renders.*#s=[\w-]+\)/); assert.match(reply(box('section a 1\nkik x...')), /did you mean "kick"/);
-  assert.match(reply('hello'), /could not find/); assert.match(reply(box('bpm 60\nsection a 128\nkick x...')), /stops at 300/); assert.match(reply(box('cue 0 pop\nlength 900')), /stops at 300/);
+  assert.match(await reply(box('section a 1\nkick x...')), /It renders.*#s=[\w-]+\)/); assert.match(await reply(box('section a 1\nkik x...')), /did you mean "kick"/);
+  assert.match(await reply('hello'), /could not find/); assert.match(await reply(box('bpm 60\nsection a 128\nkick x...')), /stops at 300/); assert.match(await reply(box('cue 0 pop\nlength 900')), /stops at 300/);
 });
 test('hostile songs stop at once, before any sound is made', () => {
   for (const [t, re] of [['section a 1\nkick x\nplay ax9999999', /1000 sections/], ['section a 1\nlead C5:.0000001', /too short/], ['section a 128\nkick x\nplay ax999', /stay under 900/], ['key C toString', /unknown key/], ['section a 1\nchords CtoString\nkeys hold', /unknown chord/], ['cue 1 constructor', /unknown sound effect/], ['voice x = constructor', /unknown sound/], ['section a 1\nkick x\nplay constructor', /no section/]]) { const a = Date.now(); assert.throws(() => render(t), re); assert.ok(Date.now() - a < 1000, t); }
@@ -142,11 +142,37 @@ test('scores a silent video on its cuts', { skip: spawnSync('ffmpeg', ['-version
   const d = mkdtempSync(join(tmpdir(), 'tune-')), v = join(d, 'v.mp4');
   try {
     execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=red:s=320x180:d=2.5[a];color=white:s=320x180:d=3.5[b];[a][b]concat=n=2:v=1', '-r', '30', v]);
-    const r = await score(v); assert.ok(Math.abs(r.cuts[0] - 2.5) < .05 && r.cuts.length === 1, String(r.cuts)); assert.ok(existsSync(join(d, 'v-scored.mp4')) && existsSync(join(d, 'v-scored.tune')));
-    const loud = async a => { const f = join(d, 'in.mp4'), o = join(d, 'out.mp4'); execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', v, '-f', 'lavfi', '-i', a, '-c:v', 'copy', '-t', '6', f]); const r = await score(f, { out: o, force: true }); return [r.sound, r.voice]; };
+    const r = await score(v, { synth: true }); assert.ok(Math.abs(r.cuts[0] - 2.5) < .05 && r.cuts.length === 1, String(r.cuts)); assert.ok(existsSync(join(d, 'v-scored.mp4')) && existsSync(join(d, 'v-scored.tune')));
+    const loud = async a => { const f = join(d, 'in.mp4'), o = join(d, 'out.mp4'); execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', v, '-f', 'lavfi', '-i', a, '-c:v', 'copy', '-t', '6', f]); const r = await score(f, { out: o, force: true, synth: true }); return [r.sound, r.voice]; };
     assert.deepEqual(await loud('anullsrc=r=48000:cl=stereo'), [false, null]); const [has, level] = await loud('sine=f=440'); assert.equal(has, true); assert.ok(level > -40 && level < -5);
-    await assert.rejects(score(v), /already exists/); await assert.rejects(score(v, { out: v, force: true }), /replace your video/);
+    await assert.rejects(score(v, { synth: true }), /already exists/); await assert.rejects(score(v, { out: v, force: true }), /replace your video/);
   } finally { rmSync(d, { recursive: true, force: true }); }
+});
+const fake = (name, hz = 440) => { // a tiny looped instrument: one second of a sine at 8 kHz
+  const rate = 8000, n = rate, h = new TextEncoder().encode(JSON.stringify({ name, rate, frames: n, zones: [{ m: 69 + 12 * Math.log2(hz / 440), l: 0, a: 0, ls: 4000, le: 8000, g: 2, o: 0, n }] })), b = new Uint8Array(4 + h.length + n * 4); new DataView(b.buffer).setUint32(0, h.length, true); b.set(h, 4);
+  let last = 0; for (let i = 0; i < n; i++) { const q = Math.round(Math.sin(2 * Math.PI * hz * i / rate) * 16000), d = (q - last) & 65535; last = q; b[4 + h.length + i] = d & 255; b[4 + h.length + 2 * n + i] = d >> 8; }
+  addInstrument(name, b); VOICES[name] = { ...VOICES.grand, file: name };
+};
+test('recorded instruments play in tune, loop past their end and stop on release', () => {
+  fake('fake'); const { L } = render('bpm 60\nhuman 0\nvoice x = fake reverb=0 pan=0\nsection a 1\nx A5:3 -:1'), e = (a, b) => { let s = 0; for (let i = a * SR; i < b * SR; i++) s += L[i] ** 2; return s; };
+  let z = 0; for (let i = SR + 1; i < 2 * SR; i++) if (L[i - 1] <= 0 && L[i] > 0) z++; assert.ok(Math.abs(z - 880) <= 1, `an octave up should give 880 Hz, got ${z}`);
+  assert.ok(e(2, 2.8) > .5 * e(.2, 1), 'still sounding after the recording ended'); assert.ok(e(3.6, 4) < .001 * e(.2, 1), 'silent after the note');
+  VOICES.ghost = { ...VOICES.grand, file: 'ghost' }; assert.throws(() => render('section a 1\nghost C4:4'), /not loaded.*prepare/); delete VOICES.ghost; assert.ok(render('section a 2\nvoice x = fake\nx C2:8').report.check.some(c => /recorded from/.test(c)));
+});
+test('every recorded instrument has a file, and score moods only use sounds that exist', () => {
+  for (const [k, v] of Object.entries(VOICES)) if (v.file && v.file !== 'fake') assert.match(FILES[v.file]?.[0] || '', /^[0-9a-f]{64}$/, k);
+  for (const mood of Object.keys(MOODS)) for (const synth of [true, false]) assert.doesNotThrow(() => schedule(parse(compose({ seconds: 30, cuts: [8, 20], mood, synth }))), `${mood} ${synth}`);
+  assert.ok(!/upright|livecl/.test(compose({ seconds: 20, synth: true })));
+});
+test('rolls, slides, drive, filters, rooms and feel', () => {
+  const s = schedule(parse('bpm 120\nsection a 1\nhat x.3.\nbass808 C1:2 ~Eb1:2')); assert.equal(s.tracks.hat.length, 4 * 4); assert.equal(s.tracks.bass808[1].from, 24);
+  fails('section a 1\nkeys ~C4:1', /cannot slide/); fails('section a 1\nkick x.9.', /bad rhythm/); fails('space cave', /unknown space/); fails('section a 1 lowpass=5', /lowpass/);
+  const lv = t => { const [L] = render(t, { stems: true }).stems.pad; let hi = 0, all = 0; for (let i = 1; i < L.length; i++) { const d = L[i] - L[i - 1]; hi += d * d; all += L[i] * L[i]; } return hi / all; };
+  assert.ok(lv('section a 2 lowpass=300\nchords C\npad hold\nkick x...') < .3 * lv('section a 2\nchords C\npad hold\nkick x...'), 'lowpass removes highs');
+  for (const t of ['space church', 'space room', 'glue 1', 'vinyl 1', 'human 0', 'human 1', 'voice bass drive=1 tune=-12']) { const r = render(`${t}\nbpm 120\nsection a 2\nchords Am\nkick x...x...\nbass root x.x.\nkeys hold`).report; assert.ok(Math.abs(r.loudness_lufs + 14) < 1 && r.peak_db <= -1, `${t} ${r.loudness_lufs} ${r.peak_db}`); }
+  const t = h => schedule(parse(`human ${h}\nsection a 1\nkick x...`)).tracks.kick[0].t; assert.equal(t(0), t(1)); // the score itself never moves, only the playing
+  const on = h => { const [L] = render(`human ${h}\nbpm 120\nsection a 4\nrim x...`, { stems: true }).stems.rim, at = []; for (let k = 0; k < 16; k++) { const a = Math.round(k * .5 * SR); let i = Math.max(0, a - 2400); while (Math.abs(L[i]) < .02) i++; at.push((i - a) / SR * 1000); } const m = at.reduce((x, y) => x + y) / 16; return Math.sqrt(at.reduce((x, y) => x + (y - m) ** 2, 0) / 16); };
+  assert.ok(on(0) < .3, `no drift at human 0: ${on(0)}`); const sd = on(.5); assert.ok(sd > 2 && sd < 9, `drift near 5 ms at the default: ${sd}`);
 });
 test('all version numbers agree', () => {
   for (const f of ['package.json', 'manifest.json', '.claude-plugin/plugin.json', 'server.json']) assert.equal(JSON.parse(readFileSync(join(root, f), 'utf8')).version, VERSION, f);

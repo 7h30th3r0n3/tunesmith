@@ -13,10 +13,39 @@
 <link rel="stylesheet" href="../site.css">
 <header class="top"><div><b><a href="../">tunesmith</a></b><nav><a href="../#play">Play</a><a href="./">Wiki</a><a class="star" href="https://github.com/7h30th3r0n3/tunesmith">Star on GitHub</a></nav></div></header>
 <div class="wrap docs">
-<aside><nav aria-label="Wiki pages"><a href="./">Overview</a><a href="Install.html">Install</a><a href="Your-first-song.html">Your first song</a><a href="Language.html">Language</a><a href="Sounds.html">Sounds</a><a href="Sound-effects.html">Sound effects</a><a href="Music-for-video.html">Music for video</a><a href="Games-and-apps.html">Games and apps</a><a href="Recipes.html" aria-current="page">Recipes</a><a href="The-report.html">The report</a><a href="MCP-server.html">MCP server</a><a href="JavaScript-API.html">JavaScript API</a><a href="Questions.html">Questions</a></nav></aside>
+<aside><nav aria-label="Wiki pages"><a href="./">Overview</a><a href="Install.html">Install</a><a href="Your-first-song.html">Your first song</a><a href="Language.html">Language</a><a href="Sounds.html">Sounds</a><a href="Sound-effects.html">Sound effects</a><a href="Music-for-video.html">Music for video</a><a href="Games-and-apps.html">Games and apps</a><a href="Recipes.html" aria-current="page">Recipes</a><a href="The-report.html">The report</a><a href="MCP-server.html">MCP server</a><a href="JavaScript-API.html">JavaScript API</a><a href="Research.html">Research</a><a href="Questions.html">Questions</a></nav></aside>
 <main>
 <h1 id="recipes">Recipes</h1>
 <p>Complete songs to copy, play and change. More of them are in <a href="https://github.com/7h30th3r0n3/tunesmith/tree/main/examples">examples</a>.</p>
+<h2 id="film-score">Film score</h2>
+<p>Recorded strings, horns and harp in a hall. Start quiet, add a layer every four bars.</p>
+<div class="tune"><pre tabindex="0">bpm 76
+key D major
+space hall
+voice low = cellos
+section dawn 4
+  chords Bm G D A
+  low hold
+  grand F#4:1 B4:1 D5:2 | G4:1 B4:1 D5:2 | F#4:1 A4:1 D5:2 | E4:1 A4:1 C#5:2
+section rise 4 gain=1
+  chords Bm G D A
+  low hold
+  violins hold
+  harp arp updown 8
+  horns -:2 F#4:2 | G4:3 -:1 | -:2 A4:2 | E4:3 -:1</pre><div class="bar"><button>Play</button><a class="btn" href="../">Edit this song</a><span class="msg" role="status"></span></div></div>
+<h2 id="jazz-band">Jazz band</h2>
+<p>Swung eighths, a walking double bass and a tenor sax.</p>
+<div class="tune"><pre tabindex="0">bpm 124
+key F major
+swing jazz
+space room
+voice ride = livehat gain=-15
+section a 4
+  chords Fmaj7 Dm7 Gm7 C7
+  ride x...x.x.x...x.x.
+  upbass walk
+  upright stab ..x.....x.x.....
+  sax C5:1.5 A4:.5 -:2 | D5:1 C5:.5 A4:.5 F4:2 | -:1 G4:.5 A4:.5 Bb4:1 D5:1 | C5:3 -:1</pre><div class="bar"><button>Play</button><a class="btn" href="../">Edit this song</a><span class="msg" role="status"></span></div></div>
 <h2 id="lofi">Lofi</h2>
 <p>Slow, with swing, seventh and ninth chords, and soft drums.</p>
 <div class="tune"><pre tabindex="0">bpm 76

@@ -2,7 +2,7 @@ import { formatReport, SFX } from './tunesmith.mjs';
 import { read, light, COL } from './lit.js';
 import { make, pack, unpack, copyButtons } from './engine.js';
 const $ = id => document.getElementById(id), text = $('text'), audio = new Audio(), out = $('out'), cv = $('roll'), g = cv.getContext('2d');
-const SONGS = ['night-drive', 'rainy-desk', 'pocket-quest', 'paper-boats', 'warehouse', 'launch-video', 'coffee-launch'];
+const SONGS = ['first-light', 'corner-cafe', 'late-bus', 'night-drive', 'rainy-desk', 'pocket-quest', 'paper-boats', 'warehouse', 'launch-video', 'coffee-launch'];
 for (const s of SONGS) $('song').add(new Option(s.replace('-', ' '), s));
 let made = null, view = null, glow = () => {}, ready = null; // ready: an example that has not been edited, with its finished MP3
 function preview() { // draw the notes and colour the text at once, before any sound is made
@@ -17,7 +17,7 @@ const say = (s, bad) => { out.textContent = s; out.className = bad ? 'bad' : '';
 /* player */
 async function build() {
   const src = text.value; $('play').disabled = true; $('play').textContent = 'Rendering'; say('Rendering. A one minute song takes a few seconds.');
-  const r = await make(src); if (r.cancelled) return false;
+  const r = await make(src, m => say(`${m[0].toUpperCase()}${m.slice(1)}.`)); if (r.cancelled) return false;
   $('play').disabled = false; label();
   if (r.error) {
     say(r.error, true);
@@ -119,7 +119,7 @@ function draw() {
 draw();
 async function openSong() {
   const m = /^#s=([\w-]+)$/.exec(location.hash);
-  try { if (m) { text.value = await unpack(m[1]); $('song').value = ''; } else await load('launch-video'); preview(); say(m ? 'Someone shared this song. Press Play, then change a line and share your version.' : 'Press Play.'); } catch { say('That link is damaged. Pick an example instead.', true); }
+  try { if (m) { text.value = await unpack(m[1]); $('song').value = ''; } else await load('first-light'); preview(); say(m ? 'Someone shared this song. Press Play, then change a line and share your version.' : 'Press Play.'); } catch { say('That link is damaged. Pick an example instead.', true); }
 }
 addEventListener('hashchange', () => { if (location.hash.startsWith('#s=')) { audio.pause(); openSong(); } });
 await openSong();

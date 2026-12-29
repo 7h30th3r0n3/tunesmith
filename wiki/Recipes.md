@@ -2,6 +2,45 @@
 
 Complete songs to copy, play and change. More of them are in [examples](https://github.com/7h30th3r0n3/tunesmith/tree/main/examples).
 
+## Film score
+
+Recorded strings, horns and harp in a hall. Start quiet, add a layer every four bars.
+
+```tune
+bpm 76
+key D major
+space hall
+voice low = cellos
+section dawn 4
+  chords Bm G D A
+  low hold
+  grand F#4:1 B4:1 D5:2 | G4:1 B4:1 D5:2 | F#4:1 A4:1 D5:2 | E4:1 A4:1 C#5:2
+section rise 4 gain=1
+  chords Bm G D A
+  low hold
+  violins hold
+  harp arp updown 8
+  horns -:2 F#4:2 | G4:3 -:1 | -:2 A4:2 | E4:3 -:1
+```
+
+## Jazz band
+
+Swung eighths, a walking double bass and a tenor sax.
+
+```tune
+bpm 124
+key F major
+swing jazz
+space room
+voice ride = livehat gain=-15
+section a 4
+  chords Fmaj7 Dm7 Gm7 C7
+  ride x...x.x.x...x.x.
+  upbass walk
+  upright stab ..x.....x.x.....
+  sax C5:1.5 A4:.5 -:2 | D5:1 C5:.5 A4:.5 F4:2 | -:1 G4:.5 A4:.5 Bb4:1 D5:1 | C5:3 -:1
+```
+
 ## Lofi
 
 Slow, with swing, seventh and ninth chords, and soft drums.

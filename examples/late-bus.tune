@@ -1,0 +1,28 @@
+// Trap: an 808 that slides, hat rolls, an FM piano and some vinyl noise
+title Late Bus
+bpm 140
+key C minor
+glue .5
+vinyl .25
+space plate
+voice keys2 = fmpiano gain=-12 reverb=.3
+voice bell2 = vibes gain=-13 delay=.3
+
+section intro 4 lowpass=400>9000
+  chords Cm9 Abmaj7 Fm9 G7
+  keys2 hold
+
+section drop 8
+  chords Cm9 Abmaj7 Fm9 G7
+  kick  x.........x..... ......x...x.....
+  clap  ........x.......
+  hat   x.x.x.x.x.x.x3x. x.x.x.x.x.4.x.x6
+  bass808 C1:3 -:.5 ~Eb1:.5 | Ab0:3.5 ~Ab1:.5 | F1:3 -:.5 ~G1:.5 | G1:2.5 ~G0:1.5
+  keys2 hold
+  bell2 -:2 G5:.5 Eb5:.5 C5:1 | -:4 | -:2 Ab5:.5 F5:.5 C5:1 | D5:2 -:2
+
+section out 2 fade=out lowpass=9000>300
+  chords Cm9 Abmaj7
+  keys2 hold
+
+play intro drop out

@@ -3,8 +3,8 @@
   "name": "io.github.7h30th3r0n3/tunesmith",
   "title": "Tunesmith",
   "description": "Soundtracks for silent videos, timed to their cuts. Music and sound effects as text, no audio model.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "websiteUrl": "https://7h30th3r0n3.github.io/tunesmith/",
   "repository": { "url": "https://github.com/7h30th3r0n3/tunesmith", "source": "github" },
-  "packages": [{ "registryType": "mcpb", "identifier": "https://github.com/7h30th3r0n3/tunesmith/releases/download/v0.3.0/tunesmith.mcpb", "version": "0.3.0", "fileSha256": "26ab697fda38f5364e55e37d17e43b696c1256037bb89281cdc3b61256f333ea", "transport": { "type": "stdio" } }]
+  "packages": [{ "registryType": "mcpb", "identifier": "https://github.com/7h30th3r0n3/tunesmith/releases/download/v0.4.0/tunesmith.mcpb", "version": "0.4.0", "fileSha256": "6570c5f1aa8905d9e293b93feb1d0bfe039a81fdce6d756c05e2fa48cfcc1460", "transport": { "type": "stdio" } }]
 }

@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sounds - tunesmith wiki</title>
-<meta name="description" content="21 sounds, all made by calculation. There are no recordings inside, so there is nothing to license.">
+<meta name="description" content="Two families. 22 sounds are made by calculation and live inside the one file. 19 instruments and 11 drums are real recordings, fetched the first time a song uses them.">
 <meta property="og:title" content="Sounds - tunesmith wiki">
 <meta property="og:image" content="https://7h30th3r0n3.github.io/tunesmith/docs/card.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -13,10 +13,25 @@
 <link rel="stylesheet" href="../site.css">
 <header class="top"><div><b><a href="../">tunesmith</a></b><nav><a href="../#play">Play</a><a href="./">Wiki</a><a class="star" href="https://github.com/7h30th3r0n3/tunesmith">Star on GitHub</a></nav></div></header>
 <div class="wrap docs">
-<aside><nav aria-label="Wiki pages"><a href="./">Overview</a><a href="Install.html">Install</a><a href="Your-first-song.html">Your first song</a><a href="Language.html">Language</a><a href="Sounds.html" aria-current="page">Sounds</a><a href="Sound-effects.html">Sound effects</a><a href="Music-for-video.html">Music for video</a><a href="Games-and-apps.html">Games and apps</a><a href="Recipes.html">Recipes</a><a href="The-report.html">The report</a><a href="MCP-server.html">MCP server</a><a href="JavaScript-API.html">JavaScript API</a><a href="Questions.html">Questions</a></nav></aside>
+<aside><nav aria-label="Wiki pages"><a href="./">Overview</a><a href="Install.html">Install</a><a href="Your-first-song.html">Your first song</a><a href="Language.html">Language</a><a href="Sounds.html" aria-current="page">Sounds</a><a href="Sound-effects.html">Sound effects</a><a href="Music-for-video.html">Music for video</a><a href="Games-and-apps.html">Games and apps</a><a href="Recipes.html">Recipes</a><a href="The-report.html">The report</a><a href="MCP-server.html">MCP server</a><a href="JavaScript-API.html">JavaScript API</a><a href="Research.html">Research</a><a href="Questions.html">Questions</a></nav></aside>
 <main>
 <h1 id="sounds">Sounds</h1>
-<p>21 sounds, all made by calculation. There are no recordings inside, so there is nothing to license.</p>
+<p>Two families. 22 sounds are made by calculation and live inside the one file. 19 instruments and 11 drums are real recordings, fetched the first time a song uses them.</p>
+<h2 id="recorded-instruments">Recorded instruments</h2>
+<p>These are real players, recorded by Versilian Studios and given to the public domain (CC0), so the music you make with them is still yours. Each instrument is one file of 1 to 13 MB. It is downloaded once from this project's GitHub repository, checked, and kept on your machine. After that it works offline.</p>
+<table><thead><tr><th>Family</th><th>Names</th></tr></thead><tbody><tr><td>Pianos</td><td><code>grand</code> (concert grand), <code>upright</code>, <code>fmpiano</code> (eighties electric piano)</td></tr><tr><td>Strings</td><td><code>violins</code> and <code>cellos</code> (sections), <code>violin</code> (solo), <code>pizz</code> (plucked), <code>upbass</code> (double bass), <code>harp</code></td></tr><tr><td>Brass</td><td><code>horns</code>, <code>trumpet</code>, <code>trombone</code></td></tr><tr><td>Woodwinds</td><td><code>flute</code>, <code>clarinet</code>, <code>oboe</code>, <code>sax</code> (tenor)</td></tr><tr><td>Mallets</td><td><code>vibes</code>, <code>marimba</code></td></tr><tr><td>Drums</td><td><code>livekick</code> <code>livesnare</code> <code>livehat</code> <code>liveopen</code> <code>livecrash</code> <code>livetom</code> <code>liveclap</code> <code>tambourine</code> <code>conga</code> <code>bongo</code> <code>cajon</code></td></tr></tbody></table>
+<p>Use them like any other sound. A soft note (<code>C4?</code>) plays a softly played recording, not a quieter loud one. Bowed and blown instruments play a short, separate recording for notes under a third of a second.</p>
+<div class="tune"><pre tabindex="0">bpm 76
+key D major
+space hall
+section a 4
+  chords Bm G D A
+  cellos hold
+  harp arp updown 8
+  horns -:2 F#4:2 | G4:3 -:1 | -:2 A4:2 | E4:3 -:1</pre><div class="bar"><button>Play</button><a class="btn" href="../">Edit this song</a><span class="msg" role="status"></span></div></div>
+<p>Stay inside what the real instrument can play. The report tells you when a part goes more than three semitones outside the recorded range, because stretched recordings sound fake. What they do not have: slides between notes played by the musician, and more than two or three loudness levels.</p>
+<h2 id="made-by-calculation">Made by calculation</h2>
+<p>The rest of this page. Nothing to fetch, and they also run where there is no network.</p>
 <h2 id="drums">Drums</h2>
 <div class="tune"><pre tabindex="0">bpm 100
 section kick 1

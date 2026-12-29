@@ -10,11 +10,11 @@ Use one if you want vocals or a finished pop song. Use tunesmith when you want t
 
 ## Who owns the music?
 
-You do. The code is MIT and there are no samples inside. If your agent copies a known melody, that melody still belongs to its author, so ask for original ones.
+You do. The code is MIT. The synthesized sounds are made by calculation, and the recorded instruments come from public domain (CC0) libraries, so nothing in the audio belongs to someone else. If your agent copies a known melody, that melody still belongs to its author, so ask for original ones.
 
 ## Can it sing? Can it sound like a real orchestra?
 
-No, and no. Export MIDI with `-o song.mid` and open it in a music program with better instruments.
+It cannot sing. It has real recorded strings, brass, woodwinds and pianos, which carry a film cue or a jazz tune well. They have two to four loudness levels and no recorded slides between notes, so a long exposed solo shows its limits. For that, export MIDI with `-o song.mid` and finish it in a music program.
 
 ## Can I use my own samples?
 

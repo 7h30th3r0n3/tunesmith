@@ -1,12 +1,12 @@
-tunesmith 0.3.0: write a text file, get finished audio.
+tunesmith 0.4.0: write a text file, get finished audio.
 
   title Night Drive
   bpm 96
   key A minor            // major minor dorian phrygian lydian mixolydian
-  swing .2               // 0 to .6, moves sixteenths. "swing .3 8" moves eighths
+  swing jazz             // or shuffle, hiphop, or a number: swing .2 (sixteenths), swing .33 8 (eighths)
   voice hook = pluck reverb=.4 gain=-10     // your own track from a built-in sound
 
-  section verse 4        // name, bars. Options: gain=-3 fade=in fade=out
+  section verse 4        // name, bars. Options: gain=-3 fade=in fade=out ritard lowpass=800
     chords Am7 Fmaj7 C G // one per bar, repeats. "Am,F" is two in one bar
     kick  x...x...x...x...      // 16 steps = 1 bar. x hit, X loud, o soft, . rest
     hat   ..x...x...x...x.      // patterns repeat to fill the section
@@ -17,14 +17,24 @@ tunesmith 0.3.0: write a text file, get finished audio.
   play verse chorus versex2     // order of sections, put it after them
 
 DRUMS   kick snare clap hat ohat shaker rim tom crash
-SOUNDS  bass sub pad strings keys piano organ pluck guitar lead square bell
+SOUNDS  bass sub pad strings keys piano organ pluck guitar lead square bell bass808
+RECORDED real players, public domain. Each is fetched once (1 to 13 MB), then kept on this machine:
+        grand upright fmpiano violins cellos pizz violin upbass horns trumpet trombone flute clarinet oboe sax harp vibes marimba
+        drums: livekick livesnare livehat liveopen livecrash livetom liveclap tambourine conga bongo cajon
+        Stay in the range of the real instrument. Use these when it should sound played, not programmed
 PARTS   hold = sustain the chords. stab x..x = short chords. arp up|down|updown|random 4|8|12|16
         root x... = chord bass note. walk = walking bass
-NOTES   A4:1.5 = note:beats. -:1 rest. [A3 C4 E4]:2 together. A4! loud, A4? soft. | checks the bar
+NOTES   pp p mp mf f ff before a note set how hard the following notes are played
+        A4:1.5 = note:beats. -:1 rest. [A3 C4 E4]:2 together. A4! loud, A4? soft. | checks the bar
+        ~C2:1 slides in from the note before (bass808, bass, lead, recorded). In a drum line a digit
+        is a roll: hat x.x.x3x6 plays 3 then 6 hits inside one step
 CHORDS  5 6 7 9 m m6 m7 maj7 m9 maj9 add9 madd9 sus2 sus4 7sus4 dim dim7 m7b5 aug m11, and slash chords such as C/E
-VOICE   gain= dB, pan= -1..1, reverb= delay= duck= 0..1, cutoff= Hz, attack= release= seconds
+VOICE   gain= dB, pan= -1..1, reverb= delay= duck= 0..1, cutoff= Hz, attack= release= seconds,
+        drive= 0..1 grit, tune= semitones
 GLOBAL  beats 3 (waltz), loudness -14 (LUFS), length 15 (cut to seconds), seed 1
         skip .5 (start half a second into the song, to put a bar on a cut)
+        human .5 (0 machine to 1 loose), space room|plate|hall|church, glue .5 (mix compressor),
+        vinyl .3 (record noise). A section takes lowpass=300>12000, a filter that opens
         loop on (exact bars, the reverb tail wraps to the start, for games)
 CUES    cue 2.4 whoosh gain=-3 pitch=5 len=1.5 pan=-.5     // sound effect at 2.4 seconds
         whoosh swipe riser impact click tick pop key success error coin jump laser explosion glitch shimmer. riser ends on its cue, whoosh and swipe peak on it
@@ -39,8 +49,13 @@ COMMANDS
   tunesmith spec                      this page
   tunesmith mcp                       run as an MCP server
 
-CRAFT   Leave space: 4 to 6 tracks. Give the melody rests and repeat a short idea with one change.
-        Change something every 4 or 8 bars. Put the hook where the bass is simple.
+CRAFT   What makes music sound programmed is flat loudness and exposed fake instruments, more than timing.
+        Write dynamics: start a melody p, reach f where it peaks. Use ! and ? for accents and ghost notes.
+        Prefer recorded instruments for anything exposed: a melody, a piano, strings.
+        Keep the motif, but add or remove one thing every 4 or 8 bars. Put a drum fill or a rest
+        before a new section. At most 4 different rhythms at once: parts that share a rhythm count as one.
+        Give the melody rests. Put the hook where the bass is simple. Nothing closer than a fifth under C2.
+        End a piece that should feel played with a last section marked ritard.
         Read "check" in the report, fix it, render again.
 
 # tunesmith wiki
@@ -80,6 +95,7 @@ section a 4
 - [Sounds](Sounds.md) and [sound effects](Sound-effects.md): all of them, with a Play button
 - [The report](The-report.md): how an agent fixes a mix it cannot hear
 - [MCP server](MCP-server.md) and [JavaScript API](JavaScript-API.md)
+- [Research](Research.md): where every setting comes from
 - [Questions](Questions.md)
 
 
@@ -272,6 +288,11 @@ A `.tune` file has settings, then sections, then `play`. One command per line. `
 | `swing .3 8` | delays every second eighth instead | |
 | `loop on` | exact bars, and the reverb tail plays over the start | off |
 | `skip .5` | starts half a second into the song, to put a bar on a cut | 0 |
+| `human .5` | how much the players move, 0 (a machine) to 1: accents, phrase swells, and a timing drift of about 5 ms | .5 |
+| `space hall` | the room: `room`, `plate`, `hall` or `church` | a small plate, or `hall` with recorded instruments |
+| `glue .5` | one gentle compressor over the whole mix, 0 to 1 | 0 |
+| `vinyl .3` | record hiss and clicks, 0 to 1 | 0 |
+| `swing jazz` | swing by name: `jazz` follows the tempo, `shuffle`, `hiphop` | |
 | `length 15` | cut the audio to this many seconds | the song, plus its tail |
 | `loudness -16` | target in LUFS, -30 to -8 | -14 |
 | `seed 2` | another random variation of the same song | 1 |
@@ -324,7 +345,7 @@ Chords are voiced for you, with small moves from one to the next.
 lead A4:1.5 C5:.5 -:2 | [A4 C5 E5]:2 G5!:1 E5?:1
 ```
 
-A note is a letter, an optional `#` or `b`, an octave, then a colon and its length in beats. Without a length it lasts one beat. `-` is a rest. Brackets play notes together. `!` is loud and `?` is soft. `|` checks that the bar is full.
+Write `pp`, `p`, `mp`, `mf`, `f` or `ff` before a note to set how hard the following notes are played. A note is a letter, an optional `#` or `b`, an octave, then a colon and its length in beats. Without a length it lasts one beat. `-` is a rest. Brackets play notes together. `!` is loud and `?` is soft. `|` checks that the bar is full.
 
 ## Voices
 
@@ -370,10 +391,77 @@ tunesmith mcp                        run as an MCP server
 
 Use `-` in place of the file name to read the song from standard input.
 
+## More for producers
+
+| Write | What it does |
+|---|---|
+| `hat x.x.x3x6` | a digit is a roll: that many hits inside one step. 2, 3, 4 or 6 |
+| `bass808 C1:2 ~Eb1:2` | `~` slides into the note from the one before. Works on `bass808`, `bass`, `lead` and recorded instruments |
+| `voice sub808 = bass808 drive=.6` | `drive` adds grit, 0 to 1, on any voice |
+| `voice low = snare tune=-5` | `tune` moves a voice by semitones, drums included |
+| `section end 2 ritard` | slows the last two bars to a stop, the way players end a piece |
+| `section intro 4 lowpass=300>12000` | a filter over the whole section that opens from 300 to 12000 Hz. One number keeps it still |
+
+```tune
+bpm 140
+key C minor
+glue .5
+vinyl .25
+section a 4
+  chords Cm9 Abmaj7
+  kick  x.........x.....
+  clap  ........x.......
+  hat   x.x.x.x.x.x.x3x. x.x.x.x.x.4.x.x6
+  bass808 C1:3 -:.5 ~Eb1:.5 | Ab0:3.5 ~Ab1:.5
+  fmpiano hold
+```
+
+## Where the settings come from
+
+- Phrases, high notes, legato and the final `ritard` follow the KTH performance rules, a model built from measured performances: a phrase starts about 0.5 dB down and ends 1 dB down, high notes are louder by 3 dB an octave ([Friberg 1991](https://www.continuum-hypothesis.com/music/Friberg-GenerativeRulesMusic-1991.pdf), [1995](https://www.speech.kth.se/qpsr/1995/1995_36_2-3_063-070.pdf)), and a ritard slows to 43% of the tempo the way a runner comes to a stop ([Friberg and Sundberg 1999](https://continuum-hypothesis.com/music/Does_music_performance_allude_to_locomotion_A_mode.pdf)).
+- Timing drift follows the long-range (1/f) pattern measured in human playing, which listeners preferred to random jitter: [Hennig et al. 2011](https://doi.org/10.1371/journal.pone.0026457).
+- `swing jazz` uses the long to short ratio that listeners preferred at each tempo, from 2.4 at 120 bpm down to 1.5 at 300: [Friberg and Sundström](https://www.speech.kth.se/music/performance/Texts/ensemble_swing.htm). `shuffle` is 1.7, the middle of measured funk and half-time shuffles. `hiphop` is 1.2 on sixteenths, the median of 30 sampled breaks (Frane 2017).
+- Timing is kept tight on purpose. In listening tests, music played exactly on the grid was rated as high as the original performance, and exaggerated timing lower: [Senn et al. 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC5050221/). What listeners reward is loudness that moves, so melodies swell toward the middle of a phrase and drums follow a repeating accent pattern.
+- Loudness is set to -14 LUFS with peaks under -1 dB, the level [Spotify](https://support.spotify.com/us/artists/article/loudness-normalization/) plays at.
+- `glue` is a 2 to 1 compressor with a 30 ms attack that takes off 2 to 4 dB at most, a common mix bus setting.
+- Recorded notes are never moved more than about two semitones from where they were played. Beyond three they [start to sound thin or dull](https://www.soundonsound.com/sound-advice/q-how-can-get-my-multisampled-synths-sound-more-even).
+
 
 # Sounds
 
-21 sounds, all made by calculation. There are no recordings inside, so there is nothing to license.
+Two families. 22 sounds are made by calculation and live inside the one file. 19 instruments and 11 drums are real recordings, fetched the first time a song uses them.
+
+## Recorded instruments
+
+These are real players, recorded by Versilian Studios and given to the public domain (CC0), so the music you make with them is still yours. Each instrument is one file of 1 to 13 MB. It is downloaded once from this project's GitHub repository, checked, and kept on your machine. After that it works offline.
+
+| Family | Names |
+|---|---|
+| Pianos | `grand` (concert grand), `upright`, `fmpiano` (eighties electric piano) |
+| Strings | `violins` and `cellos` (sections), `violin` (solo), `pizz` (plucked), `upbass` (double bass), `harp` |
+| Brass | `horns`, `trumpet`, `trombone` |
+| Woodwinds | `flute`, `clarinet`, `oboe`, `sax` (tenor) |
+| Mallets | `vibes`, `marimba` |
+| Drums | `livekick` `livesnare` `livehat` `liveopen` `livecrash` `livetom` `liveclap` `tambourine` `conga` `bongo` `cajon` |
+
+Use them like any other sound. A soft note (`C4?`) plays a softly played recording, not a quieter loud one. Bowed and blown instruments play a short, separate recording for notes under a third of a second.
+
+```tune
+bpm 76
+key D major
+space hall
+section a 4
+  chords Bm G D A
+  cellos hold
+  harp arp updown 8
+  horns -:2 F#4:2 | G4:3 -:1 | -:2 A4:2 | E4:3 -:1
+```
+
+Stay inside what the real instrument can play. The report tells you when a part goes more than three semitones outside the recorded range, because stretched recordings sound fake. What they do not have: slides between notes played by the musician, and more than two or three loudness levels.
+
+## Made by calculation
+
+The rest of this page. Nothing to fetch, and they also run where there is no network.
 
 ## Drums
 
@@ -704,6 +792,45 @@ The engine is a JavaScript module, so a web game can make its sounds at load tim
 
 Complete songs to copy, play and change. More of them are in [examples](https://github.com/7h30th3r0n3/tunesmith/tree/main/examples).
 
+## Film score
+
+Recorded strings, horns and harp in a hall. Start quiet, add a layer every four bars.
+
+```tune
+bpm 76
+key D major
+space hall
+voice low = cellos
+section dawn 4
+  chords Bm G D A
+  low hold
+  grand F#4:1 B4:1 D5:2 | G4:1 B4:1 D5:2 | F#4:1 A4:1 D5:2 | E4:1 A4:1 C#5:2
+section rise 4 gain=1
+  chords Bm G D A
+  low hold
+  violins hold
+  harp arp updown 8
+  horns -:2 F#4:2 | G4:3 -:1 | -:2 A4:2 | E4:3 -:1
+```
+
+## Jazz band
+
+Swung eighths, a walking double bass and a tenor sax.
+
+```tune
+bpm 124
+key F major
+swing jazz
+space room
+voice ride = livehat gain=-15
+section a 4
+  chords Fmaj7 Dm7 Gm7 C7
+  ride x...x.x.x...x.x.
+  upbass walk
+  upright stab ..x.....x.x.....
+  sax C5:1.5 A4:.5 -:2 | D5:1 C5:.5 A4:.5 F4:2 | -:1 G4:.5 A4:.5 Bb4:1 D5:1 | C5:3 -:1
+```
+
 ## Lofi
 
 Slow, with swing, seventh and ninth chords, and soft drums.
@@ -851,7 +978,7 @@ These are measurements, not taste. A clean report means nothing is broken. It do
 npx -y github:7h30th3r0n3/tunesmith mcp
 ```
 
-It speaks MCP over standard input and output, and it runs on your machine. It needs no key and makes no network call. Setup for each client is on [Install](Install.md).
+It speaks MCP over standard input and output, and it runs on your machine. It needs no key. The only network call it ever makes is to fetch a recorded instrument from this project's GitHub repository, the first time a song uses one. Setup for each client is on [Install](Install.md).
 
 ## Tools
 
@@ -926,6 +1053,72 @@ console.log(out.report.check);
 | `TuneError` | thrown on a mistake in the text, with `line` and `fix` |
 
 
+# Research
+
+What makes rendered music sound programmed, and what tunesmith does about it. Each setting below comes from a published measurement or a documented practice. Where studies disagree, this page says so.
+
+## What matters most
+
+No study separates timbre, timing, loudness and repetition in one design. What exists points the same way: flat loudness and exposed fake instruments give the game away sooner than notes that sit exactly on the grid.
+
+- In a comparison of piano performances, the spread of loudness had the clearest link with audience scores ([RenCon 2025](https://arxiv.org/pdf/2605.02059)).
+- Asked which clip sounded like a real violinist, listeners picked a General MIDI soundfont over a real recording in 4 of 64 comparisons ([Wu et al. 2021](https://arxiv.org/pdf/2112.09312)).
+- Drum patterns played exactly on the grid were rated as high as the original performances, and exaggerated timing lower ([Senn et al. 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC5050221/)). Across 248 patterns, timing deviations had no effect on groove ([Senn et al. 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC6025871/)).
+
+So tunesmith puts recorded instruments and moving loudness first, and keeps timing tight.
+
+## Loudness that moves
+
+| What | Value | Source |
+|---|---|---|
+| A phrase starts softer and ends softer | 0.5 dB down at the start, 1 dB at the end | [Friberg 1995](https://www.speech.kth.se/qpsr/1995/1995_36_2-3_063-070.pdf) |
+| High notes are louder | 3 dB an octave | [Friberg 1991](https://www.continuum-hypothesis.com/music/Friberg-GenerativeRulesMusic-1991.pdf) |
+| Drum loudness repeats with the bar | a fixed accent pattern, little chance | [Räsänen et al. 2015](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0127902) |
+| A soft note plays a softly played recording | 2 to 4 layers per instrument | [Versilian Studios](https://versilian-studios.com/sampling-behind-the-scenes/) |
+
+## Timing
+
+| What | Value | Source |
+|---|---|---|
+| Players drift, they do not jitter | long-range correlated, 12 to 21 ms in skilled players | [Hennig et al. 2011](https://doi.org/10.1371/journal.pone.0026457) |
+| How much of it to use | about half: 5 ms | [Senn et al. 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC5050221/) found the best ratings near 40 to 50% |
+| `swing jazz` | 2.4 to 1 at 120 bpm, 2.0 at 200, 1.5 at 300 | [Friberg and Sundström](https://www.speech.kth.se/music/performance/Texts/ensemble_swing.htm), listener preference |
+| `swing shuffle` | 1.7 to 1 | [Haas 2007](https://mcg.uva.nl/mcg-2023/papers/Haas-MSc-Thesis(2007).pdf) measured 1.65 in funk |
+| `swing hiphop` | 1.2 to 1 on sixteenths | Frane 2017, median of 30 sampled breaks |
+| Notes that follow each other overlap | about 34 ms at five notes a second | [Bresin](https://www.speech.kth.se/publications/pdfs/bresin_r.pdf), measured on pianists |
+| `ritard` | tempo falls to 43% along a cube-root curve | [Friberg and Sundberg 1999](https://continuum-hypothesis.com/music/Does_music_performance_allude_to_locomotion_A_mode.pdf) |
+
+Disputed: whether swing ratio falls in a straight line with tempo. [Honing and de Haas 2008](https://mcg.uva.nl/mcg-2023/papers/honing-haas-2008.pdf) found it settles near 2.2 to 1 at slower tempos.
+
+## Recorded instruments
+
+| What | Value | Source |
+|---|---|---|
+| Distance between recorded notes | 3 semitones, so nothing moves more than about 2 | [Sound on Sound](https://www.soundonsound.com/techniques/lost-art-sampling-part-2) |
+| Never the same take twice running | 2 or more takes per drum and short note | [SFZ tutorial](https://sfzformat.com/tutorials/drum_basics) |
+| Loop points | found by correlation, so the wave and the vibrato line up | [The Art of Looping](https://www.muzines.co.uk/articles/the-art-of-looping/2228) |
+| Slow attacks start early | by the measured rise time, up to 90 ms | [Guettler and Askenfelt](https://knutsacoustics.com/files/acceptance-limits-jas002903.pdf) accept 50 to 90 ms on a violin |
+
+## Room and mix
+
+| What | Value | Source |
+|---|---|---|
+| `space hall` | 2 seconds | [Beranek 2008](https://www.slideshare.net/slideshow/beranek-l-2008-concert-halls-acoustics/11095423): Vienna 2.0 s, Boston 1.9 s |
+| Reverb design | 8 delay lines of 70 to 190 ms through a matrix without zeros | [Jot and Chaigne 1991](https://freeverb3-vst.sourceforge.io/doc/10.1.1.48.8176.pdf) |
+| Input diffusers | 4.8, 3.6, 12.7 and 9.3 ms | [Dattorro 1997](https://ccrma.stanford.edu/~dattorro/EffectDesignPart1.pdf) |
+| `glue` | 2 to 1, 30 ms attack, 2 to 4 dB | [Waves](https://www.waves.com/how-to-use-ssl-bus-compressor-classic-mix-glue) |
+| Loudness | -14 LUFS, peaks under -1 dB | [Spotify](https://support.spotify.com/us/artists/article/loudness-normalization/) |
+
+## Not done yet
+
+- Staccato and accents as written marks. Measured staccato sounds for 40% of the note ([Bresin](https://www.speech.kth.se/publications/pdfs/bresin_r.pdf)).
+- The soloist playing behind the beat in jazz, about 30 ms at 150 bpm (Nelias et al. 2022).
+- A lowpass that follows how hard a note is played, on top of the recorded layers.
+- Release recordings for the piano.
+
+No number on this page was tuned by ear: the author of most of this code is an AI assistant, and it cannot hear. If something sounds wrong to you, [say so](https://github.com/7h30th3r0n3/tunesmith/issues).
+
+
 # Questions
 
 ## Is it an AI model?
@@ -938,11 +1131,11 @@ Use one if you want vocals or a finished pop song. Use tunesmith when you want t
 
 ## Who owns the music?
 
-You do. The code is MIT and there are no samples inside. If your agent copies a known melody, that melody still belongs to its author, so ask for original ones.
+You do. The code is MIT. The synthesized sounds are made by calculation, and the recorded instruments come from public domain (CC0) libraries, so nothing in the audio belongs to someone else. If your agent copies a known melody, that melody still belongs to its author, so ask for original ones.
 
 ## Can it sing? Can it sound like a real orchestra?
 
-No, and no. Export MIDI with `-o song.mid` and open it in a music program with better instruments.
+It cannot sing. It has real recorded strings, brass, woodwinds and pianos, which carry a film cue or a jazz tune well. They have two to four loudness levels and no recorded slides between notes, so a long exposed solo shows its limits. For that, export MIDI with `-o song.mid` and finish it in a music program.
 
 ## Can I use my own samples?
 

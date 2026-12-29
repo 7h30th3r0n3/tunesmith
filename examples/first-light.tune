@@ -1,0 +1,41 @@
+// Cinematic, with recorded strings, horns, harp and a concert grand
+title First Light
+bpm 76
+key D major
+space hall
+glue .3
+voice low = cellos
+voice high = violins gain=-13
+voice keys2 = grand reverb=.3
+voice harp gain=-14
+
+section dawn 4
+  chords Bm G D A
+  low   hold
+  keys2 F#4:1 B4:1 D5:2 | G4:1 B4:1 D5:2 | F#4:1 A4:1 D5:2 | E4:1 A4:1 C#5:2
+
+section rise 4 gain=1
+  chords Bm G D A
+  low   hold
+  high  hold
+  harp  arp updown 8
+  horns p -:2 F#4:2 | G4:3 -:1 | -:2 A4:2 | E4:3 -:1
+  keys2 F#4:1 B4:1 D5:2 | G4:1 B4:1 D5:2 | F#4:1 A4:1 D5:2 | E4:1 A4:1 C#5:2
+
+section full 8 gain=2
+  chords Bm G D A Bm G Em A
+  livekick  X.......x.......
+  livetom   ................ ............x.xx
+  livecrash x............... ................ ................ ................
+  low   hold
+  high  hold
+  harp  arp updown 8
+  trombone root x.......x.......
+  horns mf F#4:3 E4:1 | D4:3 B3:1 | A4:3 F#4:1 | E4:4 | f F#4:3 A4:1 | B4:3 G4:1 | G4:2 B4:2 | A4:4
+
+section out 2 ritard
+  chords Bm G
+  low   hold
+  keys2 F#4:1 B4:1 D5:2 | G4:1 B4:1 D5:2
+
+play dawn rise full out
