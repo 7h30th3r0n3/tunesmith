@@ -1,0 +1,1 @@
+export const PAGES = ['Home', 'Install', 'Your-first-song', 'Language', 'Sounds', 'Sound-effects', 'Music-for-video', 'Games-and-apps', 'Recipes', 'The-report', 'MCP-server', 'JavaScript-API', 'Questions'];

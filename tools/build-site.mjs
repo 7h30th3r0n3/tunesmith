@@ -4,8 +4,8 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { SPEC } from '../tunesmith.mjs';
+import { PAGES } from './pages.mjs';
 const root = fileURLToPath(new URL('..', import.meta.url)), SITE = 'https://7h30th3r0n3.github.io/tunesmith/', REPO = 'https://github.com/7h30th3r0n3/tunesmith';
-export const PAGES = ['Home', 'Install', 'Your-first-song', 'Language', 'Sounds', 'Sound-effects', 'Music-for-video', 'Games-and-apps', 'Recipes', 'The-report', 'MCP-server', 'JavaScript-API', 'Questions'];
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const inline = s => s.split(/(`[^`]+`)/).map(p => p[0] === '`' && p.length > 1 ? `<code>${esc(p.slice(1, -1))}</code>`
   : esc(p).replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, t, u) => `<a href="${u.replace(/^([\w-]+)\.md/, (m, n) => (n === 'Home' ? './' : `${n}.html`))}">${t}</a>`).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')).join('');
@@ -79,6 +79,8 @@ ${PAGES.map(p => `- [${label(p)}](${SITE}wiki/${p}.md): ${first(src(p))}`).join(
 - [Everything in one file](${SITE}llms-full.txt): the language and all pages above
 - [Source](${REPO})
 `;
+const rows = (dir, md) => PAGES.map(p => `- [${label(p)}](${dir}${p}.md): ${first(md(p))}`).join('\n');
+files['wiki/README.md'] = `# Documentation\n\n**[Open it with a Play button on every song](${SITE}wiki/)**, or read it here:\n\n${rows('', src)}\n`;
 files['llms-full.txt'] = `${SPEC}\n\n${PAGES.map(src).join('\n\n')}`;
 files['sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

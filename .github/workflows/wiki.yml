@@ -1,0 +1,31 @@
+name: wiki
+on:
+  gollum: # also runs when the first wiki page is created by hand
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['wiki/*.md', 'tools/github-wiki.mjs', 'tools/pages.mjs']
+permissions:
+  contents: write
+concurrency: wiki
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - env:
+          TOKEN: ${{ github.token }}
+        run: |
+          if ! git clone -q "https://x-access-token:$TOKEN@github.com/${{ github.repository }}.wiki.git" /tmp/wiki; then
+            echo "::notice::The wiki has no page yet. Create the first one in the browser, and this runs again."
+            exit 0
+          fi
+          node tools/github-wiki.mjs /tmp/wiki
+          cd /tmp/wiki
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet || { git commit -qm 'Copy from the wiki folder'; git push -q; }

@@ -99,6 +99,21 @@ line 7: "kik" is not a voice or a command
 
 The whole language is one page: `tunesmith spec`, or [with examples on the wiki](https://7h30th3r0n3.github.io/tunesmith/wiki/Language.html). Agents can read [llms.txt](https://7h30th3r0n3.github.io/tunesmith/llms.txt).
 
+## Documentation
+
+| Page | |
+|---|---|
+| [Your first song](wiki/Your-first-song.md) | from a drum beat to a full track, in five steps |
+| [Language](wiki/Language.md) | every command |
+| [Sounds](wiki/Sounds.md) and [sound effects](wiki/Sound-effects.md) | what each one is good for |
+| [Music for a video](wiki/Music-for-video.md) | hits on the cuts |
+| [Games and apps](wiki/Games-and-apps.md) | loops, pickups, clicks |
+| [Recipes](wiki/Recipes.md) | whole songs to copy |
+| [The report](wiki/The-report.md) | what each line means and how to fix it |
+| [MCP server](wiki/MCP-server.md) and [JavaScript API](wiki/JavaScript-API.md) | for tools and code |
+
+All of it is also [on the site](https://7h30th3r0n3.github.io/tunesmith/wiki/), with a Play button on every song.
+
 ## Examples
 
 | Song | |
