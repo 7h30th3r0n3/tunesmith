@@ -208,7 +208,7 @@ test('review: what the documentation counts is what the engine has', () => {
   const readme = readFileSync(join(root, 'README.md'), 'utf8'), sounds = readFileSync(join(root, 'wiki/Sounds.md'), 'utf8');
   assert.match(readme, new RegExp(`${rec} recorded instruments and ${live} recorded drums`)); assert.match(readme, new RegExp(`${synth} synthesized sounds`));
   assert.match(sounds, new RegExp(`${synth} sounds are made by calculation.*${rec} instruments and ${live} drums`));
-  const kb = Math.round(readFileSync(join(root, 'tunesmith.mjs')).length / 1000); assert.match(readme, new RegExp(`One ${kb} KB JavaScript`));
+  const kb = Math.round(Buffer.byteLength(readFileSync(join(root, 'tunesmith.mjs'), 'utf8').replace(/\r/g, '')) / 1000); assert.match(readme, new RegExp(`One ${kb} KB JavaScript`));
   for (const f of ['CREDITS.md', 'SECURITY.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'tunesmith.d.ts']) assert.ok(existsSync(join(root, f)), f);
   assert.match(readFileSync(join(root, 'wiki/Research.md'), 'utf8'), /Choices with no source/);
 });
