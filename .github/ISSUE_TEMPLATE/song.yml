@@ -1,0 +1,26 @@
+name: Share a song
+description: Show what you or your agent made
+title: "Song: "
+body:
+  - type: textarea
+    id: tune
+    attributes:
+      label: The .tune text
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Playground link (optional)
+  - type: input
+    id: prompt
+    attributes:
+      label: What you asked your agent (optional)
+  - type: checkboxes
+    id: ok
+    attributes:
+      label: Before you send it
+      options:
+        - label: The melody is original, and it can be added to examples/ under the MIT license
+          required: true

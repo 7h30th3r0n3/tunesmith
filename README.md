@@ -97,4 +97,4 @@ The music you make with it is yours. The code is MIT.
 
 ## Contributing
 
-Songs are the best pull request: add a `.tune` file to `examples/`. The tests check that it renders cleanly. New sounds are welcome too: each one is a few lines in `synthNote` or `SFX`.
+Songs are the best contribution. [Paste yours here](https://github.com/7h30th3r0n3/tunesmith/issues/new?template=song.yml), or open a pull request that adds a `.tune` file to `examples/`. The tests check that it renders cleanly. New sounds are welcome too: each one is a few lines in `synthNote` or `SFX`.

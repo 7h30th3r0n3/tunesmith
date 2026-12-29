@@ -4,6 +4,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>tunesmith: music as text</title>
 <meta name="description" content="Write a few lines of text, hear a finished song. A music engine for AI agents, running in your browser.">
+<meta property="og:title" content="tunesmith: music as text">
+<meta property="og:description" content="Write a few lines of text, hear a finished song. No samples, no audio model. Runs in your browser.">
+<meta property="og:image" content="https://7h30th3r0n3.github.io/tunesmith/docs/card.png">
+<meta property="og:url" content="https://7h30th3r0n3.github.io/tunesmith/">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath fill=%27%23ff6b4a%27 d=%27M1 9h5v3H1zM6 5h5v3H6zM11 2h4v3h-4z%27/%3E%3C/svg%3E">
 <style>
 :root{--bg:#111118;--panel:#1a1a24;--line:#2e2e3d;--ink:#f1eee6;--dim:#a3a0ad;--hot:#ff6b4a}
@@ -30,7 +35,7 @@ footer{color:var(--dim)}
 <header><h1>tunesmith</h1><p>Music as text. Change a line, press Play. Everything runs in your browser.</p><a href="https://github.com/7h30th3r0n3/tunesmith">Source on GitHub</a></header>
 <main>
 <section>
-<div class="bar"><label for="song" hidden>Example</label><select id="song"><option value="">Your song</option></select><button id="share">Copy link to this song</button></div>
+<div class="bar"><label for="song" hidden>Example</label><select id="song"><option value="">Your song</option></select><button id="share">Copy link to this song</button><button id="post">Post on X</button></div>
 <textarea id="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Song text"></textarea>
 </section>
 <section>
@@ -39,7 +44,7 @@ footer{color:var(--dim)}
 <pre id="out" role="status"></pre>
 </section>
 </main>
-<footer>Your AI agent can write these too. Tell it: <code>Run npx -y github:7h30th3r0n3/tunesmith spec, then write me a song.</code></footer>
+<footer>Your AI agent can write these too. Tell it: <code>Run npx -y github:7h30th3r0n3/tunesmith spec, then write me a song.</code> Made something good? <a href="https://github.com/7h30th3r0n3/tunesmith/issues/new?template=song.yml">Send it in</a>.</footer>
 <audio id="audio"></audio>
 <script type="module">
 import { formatReport } from './tunesmith.mjs';
@@ -79,8 +84,10 @@ $('mid').onclick = () => { const u = URL.createObjectURL(new Blob([made.mid], { 
 const pipe = async (bytes, s) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(s)).arrayBuffer());
 const pack = async s => btoa(String.fromCharCode(...await pipe(new TextEncoder().encode(s), new CompressionStream('deflate-raw')))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unpack = async s => new TextDecoder().decode(await pipe(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), new DecompressionStream('deflate-raw')));
+const link = async () => { const u = location.origin + location.pathname + '#s=' + await pack(text.value); history.replaceState(null, '', u); return u; };
+$('post').onclick = async () => { const w = open('', '_blank'); if (w) w.opener = null; const u = 'https://x.com/intent/post?text=' + encodeURIComponent('This song is ' + text.value.split('\n').filter(l => l.trim()).length + ' lines of text. Press Play:') + '&url=' + encodeURIComponent(await link()); if (w) w.location = u; else location.href = u; };
 $('share').onclick = async () => {
-  const u = location.origin + location.pathname + '#s=' + await pack(text.value); history.replaceState(null, '', u);
+  const u = await link();
   try { await navigator.clipboard.writeText(u); $('share').textContent = 'Link copied'; } catch { $('share').textContent = 'Link is in the address bar'; }
   setTimeout(() => { $('share').textContent = 'Copy link to this song'; }, 2500);
 };
